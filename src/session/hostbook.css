@@ -1,0 +1,57 @@
+.hb-dialog .sv-dialog-body { padding-top: 3px; }
+.hb-dialog .sv-dialog-foot { gap: 8px; }
+.hb-recheck { display: none; }
+.hb-dialog.is-busy .sv-dialog-head button { pointer-events: none; opacity: .5; }
+.hb-fields { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; margin: 0; gap: 16px; font-size: 13px; }
+.hb-fields:disabled { opacity: .75; }
+.hb-pair { display: grid; gap: 14px; grid-template-columns: minmax(0,1fr) clamp(184px, 45%, 210px); }
+.hb-pair.hb-endpoint { grid-template-columns: minmax(0,1fr) 99px; }
+.hb-field { display: flex; flex-direction: column; min-width: 0; gap: 6px; font-weight: 500; }
+.hb-field input { width: 100%; min-height: max(34px,var(--control)); font-weight: 400; scroll-margin-block: 5px; }
+.hb-address input, .hb-port input, .hb-user input { font-family: var(--mono); }
+.hb-field input[aria-invalid=true] { border-color: var(--danger); }
+.hb-field input[aria-invalid=true]:focus { box-shadow: 0 0 0 3px var(--danger-soft); }
+.hb-field small { font-size: 12px; line-height: 1.5; color: var(--danger); font-weight: 400; }
+.hb-method > div, .hb-method button, .hb-pin, .hb-protection, .hb-failure {
+  display: flex; align-items: center; min-width: 0;
+}
+.hb-method > div { min-height: max(34px,var(--control)); gap: 3px; background: var(--soft); border-radius: 7px; padding: 2px; border: 1px solid var(--line); }
+.hb-method button { flex: 1; border-radius: 5px; min-height: 28px; gap: 6px; color: var(--muted); border: 1px solid transparent; }
+.hb-method button:hover { color: var(--text); background: var(--hover); }
+.hb-method button[aria-pressed=true] { color: var(--primary); background: var(--panel); border-color: var(--border); box-shadow: var(--card-shadow); }
+.hb-pin, .hb-protection, .hb-failure { align-items: flex-start; gap: 9px; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.hb-pin { padding-top: 14px; color: var(--muted); border-top: 1px solid var(--line); }
+.hb-pin > svg, .hb-protection > svg, .hb-failure > svg { margin-top: 2px; }
+.hb-pin.is-known { color: var(--success); }
+.hb-pin.is-changed { color: var(--warning); }
+.hb-pin > div { min-width: 0; }
+.hb-pin code { display: block; margin-top: 3px; font: 12px/1.6 var(--mono); color: var(--text); user-select: text; }
+.hb-protection { margin-top: -6px; color: var(--muted); text-wrap: balance; }
+.hb-failure { background: var(--danger-soft); color: var(--danger); padding: 9px 11px; margin-top: 13px; border-radius: 8px; }
+.hb-failure:focus-visible { outline: 1px solid var(--danger); outline-offset: -1px; }
+.hb-dialog .hb-remove { margin-right: auto; color: var(--danger); }
+.hb-dialog .hb-remove:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
+.hb-confirm { display: grid; gap: 13px; overflow-wrap: anywhere; }
+.hb-confirm > div { min-width: 0; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 11px 14px; }
+.hb-confirm code { display: block; font: 13px/1.6 var(--mono); margin-top: 5px; color: var(--muted); }
+.hb-confirm p { font-size: 13px; color: var(--muted); line-height: 1.75; }
+.hb-spin { animation: hb-rotate 1s linear infinite; }
+@keyframes hb-rotate { to { transform: rotate(360deg); } }
+@media (max-height: 650px) {
+  .hb-recheck { display: flex; align-items: center; gap: 6px; flex-basis: 100%; font-size: 12px; color: var(--warning); }
+}
+@media (max-height: 625px) {
+  .hb-fields { gap: 11px; }
+  .hb-dialog .sv-dialog-head, .hb-dialog .sv-dialog-foot { padding-block: 12px; }
+  .hb-dialog .sv-dialog-body { padding-bottom: 14px; }
+}
+@media (max-width: 435px) {
+  .hb-fields { gap: 12px; }
+  .hb-pair { gap: 11px; grid-template-columns: minmax(0,1fr); }
+  .hb-pair.hb-endpoint { grid-template-columns: minmax(0,1fr) 70px; }
+  .hb-method { flex-direction: row; align-items: center; gap: 10px; }
+  .hb-method > div { flex: 1; }
+  .hb-dialog .sv-dialog-foot { gap: 5px; padding-inline: 11px; }
+  .hb-dialog .sv-dialog-foot .btn { font-size: 12px; padding-inline: 8px; }
+  .hb-dialog .hb-remove svg { display: none; }
+}

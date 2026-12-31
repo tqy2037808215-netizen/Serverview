@@ -1,0 +1,42 @@
+.sv-about-link {
+  display:flex;align-items:center;border-top:1px solid var(--line);min-height:44px;
+  padding:13px 2px 0;gap:7px;min-width:0;color:var(--muted);font-size:12px;
+}
+.sv-about-link strong {font-weight:600;color:var(--text);min-width:0;text-align:left}
+.sv-about-link span {margin-left:auto;white-space:nowrap}
+.sv-about-link:hover,.sv-about-link:focus-visible {color:var(--primary)}
+.sv-about .sv-dialog-body {display:flex;flex-direction:column;gap:14px;min-height:0}
+.sv-about .sv-dialog-body > :not(.sv-about-text) {flex:none}
+.sv-about-head,.sv-about-error {display:flex;align-items:center;gap:12px}
+.sv-about-head strong {display:block;font-size:17px;font-weight:600;margin-bottom:4px}
+.sv-about-head span,.sv-about-error {color:var(--muted);font-size:13px}
+.sv-about select {width:100%;max-width:100%;min-height:35px}
+.sv-about-text {
+  flex:1 1 auto;overflow:auto;min-height:88px;max-height:min(45vh,425px);
+  white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere;user-select:text;
+  line-height:1.8;font-size:14px;background:var(--soft);padding:14px 17px;
+  border-radius:8px;scrollbar-gutter:stable;outline-offset:-2px;
+}
+.sv-about-text.notice {font:12px/1.7 var(--mono)}
+@media(max-width:420px){
+  .sv-about-head {gap:9px}
+  .sv-about-head span {font-size:12px}
+  .sv-about-text {padding:9px;font-size:13px}
+}
+@media(max-height:480px) {
+  .sv-about .sv-about-head {display:none}
+  .sv-about .sv-dialog-body {gap:7px;overflow:hidden}
+  .sv-about-text {min-height:0;max-height:55dvh}
+  .sv-about .sv-choice-row .btn,.sv-about .input {min-height:30px}
+}
+@media(max-height:350px) {
+  .sv-about .sv-dialog-head,.sv-about .sv-dialog-foot {padding:4px 12px}
+  .sv-about .sv-dialog-head h2 {font-size:15px}
+  .sv-about .sv-dialog-body {gap:5px;padding:3px 12px 8px}
+  .sv-about .btn,.sv-about .input {padding-block:3px;min-height:27px}
+  .sv-about-text {padding:6px 9px;line-height:1.55}
+}
+@media(max-height:275px) {
+  .sv-about.sv-modal {max-height:calc(100dvh - 10px)}
+  .sv-about .sv-dialog-inner {max-height:calc(100dvh - 12px)}
+}

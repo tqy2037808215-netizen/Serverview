@@ -1,0 +1,51 @@
+.rn-dialog .sv-dialog-head {padding-bottom:10px}
+.rn-dialog .sv-dialog-body {padding-top:0}
+.rn-dialog.is-busy .sv-dialog-head button {visibility:hidden}
+.rn-dialog .sv-dialog-foot {gap:8px}
+.rn-dialog .sv-dialog-foot [aria-busy=true] {cursor:progress;opacity:.85}
+.rn-fields {
+  display:flex;flex-direction:column;gap:14px;min-width:0;margin:0;padding:0;border:0;
+  font-size:13px;line-height:1.5
+}
+.rn-fields:disabled {opacity:.72}
+.rn-fields p,.rn-fields small {font-size:12px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
+.rn-origin,.rn-label,.rn-reset {display:flex;align-items:center}
+.rn-origin {gap:7px;min-width:0;color:var(--muted)}
+.rn-origin span {flex:none}
+.rn-origin bdi {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--text);font-weight:500}
+.rn-field {display:flex;flex-direction:column;gap:6px;min-width:0}
+.rn-field label {font-weight:500}
+.rn-label {justify-content:space-between;gap:8px}
+.rn-reset {gap:4px;min-height:23px;border-radius:4px;color:var(--primary);font-size:12px}
+.rn-reset:hover:enabled {text-decoration:underline;text-underline-offset:3px}
+.rn-reset:disabled {color:var(--muted)}
+.rn-name {position:relative}
+.rn-name .input {padding-right:68px}
+.rn-name span {
+  position:absolute;inset:0 11px 0 auto;display:flex;align-items:center;
+  color:var(--subtle);font-size:12px;pointer-events:none
+}
+.rn-field .input {width:100%;min-height:max(34px,var(--control));scroll-margin-block:6px}
+.rn-field input[aria-invalid=true] {border-color:var(--danger)}
+.rn-field input[aria-invalid=true]:focus {box-shadow:0 0 0 3px var(--danger-soft)}
+.rn-name input[aria-invalid=true]+span,.rn-field .rn-invalid {color:var(--danger)}
+.rn-error {
+  display:flex;align-items:flex-start;gap:8px;margin-top:12px;border-radius:7px;padding:9px 11px;
+  color:var(--danger);background:var(--danger-soft);font-size:13px;overflow-wrap:anywhere
+}
+.rn-error svg {margin-top:2px}
+.rn-error:focus-visible {outline:1px solid var(--danger);outline-offset:-1px}
+@media(max-height:490px),(max-width:420px){
+  .rn-dialog .sv-dialog-head,.rn-dialog .sv-dialog-foot {padding-block:10px}
+  .rn-dialog .sv-dialog-body {padding-bottom:14px}
+  .rn-fields {gap:10px}
+}
+@media(max-height:390px){
+  .rn-dialog .sv-dialog-head,.rn-dialog .sv-dialog-foot {padding-block:6px}
+  .rn-dialog .sv-dialog-head h2 {font-size:15px}
+  .rn-dialog .sv-dialog-body {padding-bottom:8px}
+  .rn-dialog .btn,.rn-field .input {min-height:30px}
+  .rn-fields {gap:6px}
+  .rn-field {gap:4px}
+  .rn-fields p,.rn-fields small {line-height:1.45}
+}

@@ -1,0 +1,35 @@
+.pty-list-dialog .sv-dialog-head { padding-bottom: 6px; }
+.pty-list-dialog .sv-dialog-body { container-type: inline-size; }
+.pty-list-count { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.pty-session-list { margin: 0; padding: 0; list-style: none; }
+.pty-session-list li {
+  display: flex; align-items: center; gap: 4px; padding-right: 8px;
+  border-radius: 8px; scroll-margin-block: 8px;
+}
+.pty-session-list li + li { margin-top: 3px; }
+.pty-session-list li:hover { background: var(--hover); }
+.pty-session-list li.is-selected { background: var(--primary-soft); }
+.pty-session-list .icon-btn:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
+.pty-list-target {
+  display: flex; align-items: center; flex: 1; min-width: 0; gap: 12px; padding: 10px 8px 10px 12px;
+  color: var(--muted); border-radius: 8px; outline-offset: -2px; text-align: left;
+}
+.pty-list-target svg { flex: none; }
+.pty-list-name { flex: 1; min-width: 0; }
+.pty-list-name > span { display: flex; gap: 8px; align-items: baseline; font-size: 12px; }
+.pty-list-name bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pty-list-name > :first-child bdi { font-size: 14px; font-weight: 600; color: var(--text); }
+.pty-list-name :is(small,em) { flex: none; font: inherit; }
+.pty-list-target[aria-current] :is(svg,em) { color: var(--primary); }
+.pty-list-state { display: flex; gap: 6px; align-items: center; flex: none; font-size: 12px; }
+.pty-list-state::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--subtle); }
+.pty-list-state[data-phase=live] { color: var(--success); }
+.pty-list-state[data-phase=live]::before { background: var(--good-dot); }
+.pty-list-state[data-phase=unconfirmed] { color: var(--warning); }
+.pty-list-state[data-phase=unconfirmed]::before { background: currentColor; }
+@container (width < 355px) {
+  .pty-list-target { padding-inline: 8px 3px; gap: 5px; }
+  .pty-list-target svg, .pty-list-state::before { display: none; }
+  .pty-list-name > span { gap: 5px; }
+  .pty-session-list li { padding-right: 3px; }
+}

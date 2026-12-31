@@ -1,0 +1,96 @@
+/* Review affects the time selected for reading, not the collector. Keep the
+   actual status and the inspected instant visually and semantically distinct. */
+.desk-live-at {display:none}
+.mon-tools[data-review] {container:review / inline-size}
+.desk .mon-scroll .mon-tools[data-review] .mon-toolbar-state {
+  display:flex;
+  gap:10px;
+  min-width:0;
+}
+.mon-tools[data-review] .desk-live-period {display:none}
+.mon-tools[data-review] .desk-live-at {display:inline;color:var(--muted)}
+.mon-tools[data-review] .desk-sample-state>.lucide-chevron-right {display:none}
+.mon-tools[data-review] .mon-stamp {
+  flex:none;
+  font-variant-numeric:tabular-nums;
+}
+.mon-tools[data-review] .mon-stamp:not(:first-child) {
+  border-inline-start:1px solid var(--border);
+  padding-inline-start:10px;
+}
+.mon-tools[data-review] .mon-stamp>span {display:inline}
+.desk .mon-tools[data-review] .mon-back {
+  min-height:0;height:36px;padding-inline:12px;border-radius:8px;font-size:13px;
+}
+@container monitor (min-width:1450px){
+  .desk .mon-tools[data-review] .mon-back {height:39px;font-size:14px}
+  .desk .mon-tools[data-review] .mon-stamp {font-size:14px}
+}
+@container monitor (min-width:2020px){
+  .desk .mon-tools[data-review] .mon-back {height:42px}
+}
+@container monitor (max-width:1200px){
+  .desk .mon-tools[data-review] .desk-sample-state .desk-refresh-owner {display:none}
+}
+@container monitor (max-width:1000px){
+  .desk .mon-tools[data-review] .board-selector>span {display:none}
+  .desk .mon-tools[data-review] .desk-sample-day {display:none}
+  .mon-scroll .mon-tools[data-review] .mon-toolbar-state {gap:6px}
+  .mon-tools[data-review] .mon-stamp:not(:first-child) {padding-inline-start:6px}
+}
+@container monitor (min-width:785px) and (max-width:930px){
+  .desk .mon-tools[data-review]:has(.mon-back) h1 {display:none}
+  .desk .mon-tools[data-review] .mon-stamp,
+  .desk .mon-tools[data-review] .desk-sample-state {font-size:12px}
+}
+@container monitor (max-width:784px){
+  .mon-tools[data-review] .mon-live:not(.desk-sample-state)>span {display:none}
+  .desk [data-local-sampling] .mon-tools[data-review]:has(.mon-back) h1 {display:none}
+  .desk [data-local-sampling=paused] .mon-tools[data-review]:has(.mon-back) {flex-wrap:wrap;row-gap:4px}
+  .desk [data-local-sampling=paused] .mon-tools[data-review]:has(.mon-back) .mon-actions {flex-basis:100%;justify-content:flex-end}
+  .desk [data-local-sampling=paused] .mon-tools[data-review] .desk-refresh-action {margin-right:auto}
+}
+@container monitor (max-width:650px){
+  .mon-scroll .mon-tools[data-review]:has(.mon-back) {flex-wrap:wrap;row-gap:4px}
+  .mon-tools[data-review]:has(.mon-back) .mon-actions {flex-basis:100%;justify-content:flex-end}
+  .mon-tools[data-review]:has(.mon-back) .mon-toolbar-state {flex:1;justify-content:space-between}
+  .mon-tools[data-review]:has(.mon-back) .mon-toolbar-state .mon-stamp {margin-left:auto;border:0;padding:0}
+  .desk .mon-tools[data-review] .mon-back {height:33px;padding-inline:8px;font-size:12px}
+  .desk .mon-scroll .mon-tools[data-review] .mon-actions .board-selector {display:inline-flex}
+  /* Before a drag is committed the toolbar must not displace its plot. */
+  .mon-tools[data-review=drag]:not(:has(.mon-back)) .mon-stamp {display:none}
+}
+@container monitor (max-width:530px){
+  .mon-scroll .mon-tools[data-review] h1,
+  .desk .mon-scroll[data-refresh] .mon-tools[data-review] h1 {display:none}
+  .desk .mon-scroll .mon-tools[data-review] .desk-sample-state {width:auto}
+  .mon-tools[data-review] .mon-stamp>svg {display:none}
+}
+@container monitor (max-width:425px){
+  .desk .mon-tools[data-review] .desk-sample-state {font-size:12px}
+  .mon-tools[data-review] .mon-stamp {font-size:12px;gap:4px}
+}
+/* These controls share a row of variable width after gutters, scaling and
+   the vertical scrollbar. Measure that row rather than the outer window. */
+@container review (max-width:395px){
+  .desk .mon-scroll .mon-tools[data-review] .mon-actions {gap:4px}
+  .desk .mon-scroll .mon-tools[data-review] .mon-actions .board-selector {width:31px;padding-inline:6px}
+  .desk .mon-tools[data-review] .board-selector svg:last-of-type,
+  .desk .mon-tools[data-review] .mon-back svg,
+  .desk .mon-tools[data-review] .desk-refresh-action[data-primary=false] svg:not(.sv-spin) {display:none}
+}
+@container review (max-width:310px){
+  .desk .mon-scroll .mon-tools[data-review] .mon-actions .btn {padding-inline:4px;min-width:0;gap:3px}
+  .desk .mon-tools[data-review] .desk-refresh-action svg:not(.sv-spin) {display:none}
+  .desk .mon-tools[data-review] .mon-range {gap:3px;padding-inline:4px}
+}
+@container review (max-width:281px){
+  .desk .mon-tools[data-review] .desk-sample-state.quiet>time {display:none}
+  .desk .mon-tools[data-review] .mon-range svg {display:none}
+}
+@container review (max-width:265px){
+  .desk .mon-scroll .mon-tools[data-review] .mon-actions :is(.btn,.mon-range) {font-size:11px}
+}
+@container review (max-width:248px){
+  .desk .mon-scroll .mon-tools[data-review] .mon-actions:has(.desk-refresh-action) .board-selector {display:none}
+}

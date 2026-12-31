@@ -1,0 +1,49 @@
+.sv-modal.desk-connect-dialog .desk-fingerprint > div { flex:1; }
+.sv-modal.desk-connect-dialog .desk-fingerprint code {
+  color:var(--text);
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:6px 8px;
+  user-select:all;
+  overflow-wrap:anywhere;
+  text-align:left;
+}
+.sv-modal.desk-connect-dialog .desk-fingerprint p { color:var(--muted); }
+.desk-connect-dialog .sv-dialog-foot { position:relative; }
+.desk-login-profile, .desk-current-login {
+  display:flex; align-items:center; gap:12px; padding:13px 14px; border:1px solid var(--line);
+  background:var(--soft); border-radius:9px; min-width:0; overflow-wrap:anywhere;
+}
+.desk-login-profile > svg {color:var(--primary)}
+.desk-login-hint {color:var(--muted); font-size:12px}
+.desk-login-profile > div {flex:1; min-width:0}
+.desk-login-profile strong {font-size:15px}
+.desk-login-profile code {display:block; color:var(--muted); font:13px/1.5 var(--mono); margin-top:3px}
+.desk-current-login {color:var(--success); font-size:13px; background:var(--success-soft); border:none}
+.desk-save-options[aria-expanded=true] {color:var(--primary); border-color:var(--primary)}
+.desk-save-choices {
+  position:absolute; z-index:2; bottom:calc(100% - 4px); right:22px; padding:5px;
+  width:min(238px, calc(100% - 32px)); max-height:calc(100dvh - 137px);
+  overflow:auto; border-radius:10px; background:var(--panel); color:var(--text);
+  border:1px solid var(--border); box-shadow:var(--shadow); overscroll-behavior:contain;
+}
+.desk-save-choices button {
+  display:flex; align-items:center; text-align:start; width:100%; gap:10px; padding:9px 11px;
+  border-radius:6px; outline-offset:-2px; font-weight:500; font-size:14px;
+}
+.desk-save-choices button:is(:hover,:focus-visible) {background:var(--primary-soft); color:var(--primary)}
+.desk-save-choices svg {color:var(--primary)}
+.desk-save-choices small {display:block; color:var(--muted); font-size:12px; font-weight:400; margin-top:2px}
+@media (max-width:430px) {
+  .desk-connect-dialog .sv-dialog-foot {gap:5px; padding-inline:12px}
+  .desk-connect-dialog .sv-dialog-foot .btn {padding-inline:8px; gap:3px; font-size:13px}
+  .desk-save-choices {right:12px}
+  .desk-connections .sv-small-note {display:none}
+}
+@media (max-height:340px) {
+  .sv-modal.desk-connect-dialog .desk-fingerprint code {
+    margin-block:3px;
+    padding:2px 5px;
+  }
+}

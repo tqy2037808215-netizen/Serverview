@@ -1,0 +1,59 @@
+.pty-limit {
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  flex: none; padding: 5px 8px; margin-bottom: 6px; border-radius: 7px;
+  color: var(--warning); background: var(--warning-soft); font-size: 13px;
+}
+.pty-limit b, .pty-select-all { color: var(--primary); font-weight: 500; }
+.pty-limit:hover b, .pty-select-all:hover { text-decoration: underline; }
+.pty-capacity-dialog .sv-dialog-body { container-type: inline-size; }
+.pty-capacity-dialog .sv-dialog-head { padding-bottom: 10px; }
+.pty-capacity { display: grid; gap: 9px; font-size: 13px; }
+.pty-capacity p { color: var(--muted); line-height: 1.6; }
+.pty-usage, .pty-capacity h3, .pty-capacity-row, .pty-capacity-row button, .pty-capacity-row span {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+}
+.pty-usage {
+  background: var(--soft); border: 1px solid var(--line); border-radius: 8px;
+  flex-wrap: wrap; justify-content: space-between; padding: 9px 12px; color: var(--muted);
+}
+.pty-usage b { color: var(--text); font: 600 13px/1.4 var(--mono); margin-left: 4px; }
+.pty-select-all { justify-self: start; padding-block: 3px; }
+.pty-capacity section { min-width: 0; }
+.pty-capacity h3 {
+  position: sticky; top: 0; z-index: 1; background: var(--panel);
+  margin: 0 0 4px; padding: 6px 0 8px; border-bottom: 1px solid var(--line); font-size: 14px;
+}
+.pty-capacity h3 em { font-size: 12px; line-height: 1.6; font-style: normal; font-weight: 400; color: var(--primary); }
+.pty-capacity h3 small, .pty-capacity-row span { margin-left: auto; }
+.pty-capacity small, .pty-capacity-row span { color: var(--muted); font-size: 12px; font-weight: 400; }
+.pty-capacity h3 :is(em, small), .pty-capacity-row :is(svg, small, span, input) { flex: none; }
+.pty-capacity bdi { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pty-capacity-row { color: var(--muted); padding-inline: 6px 0; border-radius: 6px; scroll-margin-top: 40px; }
+.pty-capacity-row:hover { background: var(--hover); }
+.pty-capacity-row input { width: 16px; height: 16px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+.pty-capacity-row button { flex: 1; padding: 10px 6px; color: var(--text); }
+.pty-capacity-row button > svg { color: var(--primary); }
+.pty-capacity-row span { gap: 4px; }
+.pty-capacity-row [data-phase=live] { color: var(--success); }
+.pty-capacity-row [data-phase=unconfirmed], .pty-remove-list strong { color: var(--warning); }
+.pty-remove-list { list-style: none; margin: 0; padding: 8px 12px; border-radius: 7px; background: var(--soft); font-size: 13px; line-height: 1.9; }
+@container (width < 355px) {
+  .pty-capacity-row, .pty-capacity-row button { gap: 4px; }
+  .pty-capacity-row { padding-left: 2px; }
+  .pty-usage { padding: 8px; gap: 5px; font-size: 12px; }
+  .pty-usage b { font-size: 12px; margin-left: 1px; }
+  .pty-capacity h3 { gap: 4px; }
+  .pty-capacity-row span svg { display: none; }
+}
+@media (max-width: 405px), (max-height: 330px) {
+  .pty-capacity-dialog .sv-dialog-foot .btn { padding-inline: 8px; font-size: 12px; }
+  .pty-capacity-dialog .sv-dialog-head, .pty-capacity-dialog .sv-dialog-foot { padding-block: 7px; }
+  .pty-limit { padding-block: 3px; font-size: 12px; gap: 5px; }
+}
+@media (max-height: 405px) {
+  .pty-capacity { gap: 4px; }
+  .pty-capacity p { font-size: 12px; line-height: 1.4; }
+  .pty-usage { padding: 3px 6px; }
+  .pty-capacity h3 { padding-block: 3px; margin-bottom: 0; }
+  .pty-capacity-row button { padding-block: 6px; }
+}

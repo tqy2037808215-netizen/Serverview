@@ -1,0 +1,153 @@
+/* Refresh changes the active collector. Locking a chart never affects it. */
+.desk .desk-refresh-action {
+  flex: none;
+  min-width: 99px;
+  gap: 6px;
+  height: 36px;
+  padding-inline: 12px;
+  border-radius: 8px;
+}
+.desk .desk-refresh-action:not(.primary) {color:var(--muted)}
+.desk .desk-refresh-action:not(.primary):hover {color:var(--text)}
+.desk .desk-refresh-action[aria-busy=true] {opacity:.75;cursor:progress}
+.desk .desk-refresh-action svg:not(.sv-spin) {stroke-width:2}
+.desk .desk-refresh-action .lucide-play {fill:currentColor;stroke-width:1}
+.desk .mon-scroll[data-refresh] .mon-toolbar-state {min-width:0;flex:1}
+.desk .mon-scroll[data-refresh] .desk-sample-state {min-width:0;justify-content:flex-start}
+.desk .desk-sample-state time {margin-inline-start:2px;color:var(--muted)}
+.desk .mon-scroll .desk-sample-state.quiet {color:var(--muted)}
+.desk .mon-scroll .desk-sample-state.quiet.mon-state-warn {color:var(--warning)}
+.desk .mon-scroll .desk-sample-state.quiet:is(:hover,:focus-visible) {color:var(--primary)}
+.desk .desk-sample-state .desk-refresh-owner {
+  display:inline-flex;
+  align-items:center;
+  min-width:0;
+  gap:5px;
+  margin-inline-start:9px;
+  padding-inline-start:12px;
+  border-inline-start:1px solid var(--border);
+  color:var(--muted);
+  font-size:12px;
+}
+.desk .desk-refresh-owner svg {color:var(--success)}
+.desk .desk-refresh-owner bdi {
+  color:var(--text); font-weight:500; text-overflow:ellipsis;
+  min-width:0;max-width:min(24ch,19cqw);overflow:hidden;white-space:nowrap
+}
+.desk .lv-empty.desk-refresh-empty {
+  align-self:center;
+  width:min(100%,630px);
+  min-height:min(330px,55dvh);
+  padding:clamp(20px,4vh,36px);
+  gap:13px;
+  margin:clamp(14px,calc((100dvh - 425px) / 3),200px) auto 0;
+}
+.desk .desk-refresh-empty>svg:not(.sv-spin) {
+  box-sizing:content-box;
+  background:var(--primary-soft);
+  width:23px;
+  height:23px;
+  padding:12px;
+  border-radius:13px;
+}
+.desk .desk-refresh-empty h2 {font-size:clamp(17px,1.4cqw,21px);line-height:1.4}
+.desk .desk-refresh-empty p {max-width:100%;overflow-wrap:anywhere;text-wrap:balance;font-size:14px;line-height:1.6}
+.desk .desk-refresh-empty .desk-refresh-owner {font-weight:600;color:var(--text);unicode-bidi:isolate}
+.desk-empty-actions {display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:9px;margin-top:6px}
+.desk .desk-empty-actions .btn {height:36px}
+.desk .desk-resume span {text-wrap:balance}
+.desk-collection-dialog .desk-facts {flex-wrap:nowrap; margin-top:0}
+.desk-collection-dialog .lv-state i {flex:none}
+.desk-collection-dialog .lv-state span {flex:none;max-width:70%}
+.desk-collection-dialog .lv-state bdi,.desk-collection-dialog dd {min-width:0;overflow-wrap:anywhere}
+.desk-collection-dialog .lv-state {align-items:center}
+.desk-collection-dialog .desk-local-toggle {margin-right:auto}
+.desk-collection-dialog .lv-stop {margin:0 auto 0 0}
+.desk-collection-dialog .desk-detail-switch {cursor:pointer}
+.desk-collection-dialog .desk-detail-switch input {flex:none}
+.desk-collection-dialog .desk-detail-refresh {display:flex;align-items:center;gap:12px}
+.desk-collection-dialog .desk-detail-refresh p {flex:1;min-width:0}
+.desk-collection-dialog .desk-detail-refresh .btn {flex:none}
+@media(max-width:405px){
+  .desk-collection-dialog .lv-state {display:block}
+  .desk-collection-dialog .lv-state i {display:inline-block;margin-right:8px}
+  .desk-collection-dialog .lv-state span {margin-left:5px}
+  .desk-collection-dialog .sv-dialog-foot {gap:5px;padding-inline:10px}
+  .desk-collection-dialog .sv-dialog-foot .btn {padding-inline:7px}
+  .desk-collection-dialog .desk-detail-refresh .btn {font-size:12px;padding-inline:7px;min-width:0}
+}
+@container monitor (min-width:1450px){
+  .desk .mon-actions .desk-refresh-action {height:39px;font-size:14px;min-width:105px}
+  .desk .desk-sample-state .desk-refresh-owner {font-size:13px}
+}
+@container monitor (min-width:2020px){
+  .desk .mon-actions .desk-refresh-action {height:42px}
+}
+@container monitor (max-width:1050px){
+  .desk .mon-scroll[data-refresh] .mon-actions {gap:8px}
+  .desk .mon-scroll[data-refresh] .desk-sample-state>.lucide-chevron-right {display:none}
+}
+@container monitor (min-width:1021px) and (max-width:1160px) {
+  .desk .mon-scroll[data-refresh=snapshot] .board-selector>span {display:none}
+}
+@container monitor (min-width:785px) and (max-width:860px){
+  .desk .mon-scroll[data-refresh] .desk-sample-state .desk-refresh-owner {margin-left:4px;padding-left:7px}
+  .desk .mon-scroll[data-refresh] .desk-sample-state .desk-refresh-owner svg {display:none}
+  .desk .mon-scroll[data-refresh] .desk-refresh-action {min-width:84px;padding-inline:8px}
+}
+@container monitor (max-width:784px){
+  .desk .mon-scroll[data-refresh] .mon-tools {gap:4px 10px;flex-wrap:wrap}
+  .desk .mon-scroll[data-refresh] .mon-tools h1 {display:block;font-size:17px}
+  /* Keep the first row in place while a chart replaces the snapshot with a cursor time. */
+  .desk .mon-scroll[data-refresh] .mon-tools .mon-toolbar-state {display:flex;min-height:28px;justify-content:flex-end}
+  .desk .mon-scroll[data-refresh] .mon-toolbar-state .mon-stamp {display:flex;gap:4px}
+  .desk .mon-scroll[data-refresh] .mon-actions {flex-basis:100%;gap:6px;justify-content:flex-end}
+  .desk .mon-scroll[data-refresh] .mon-actions .desk-refresh-action {margin-right:auto}
+  .desk .mon-scroll[data-refresh] .mon-actions .board-selector {display:inline-flex}
+  .desk .mon-scroll[data-refresh] .desk-sample-state {font-size:12px}
+  .desk .mon-scroll[data-refresh] .desk-sample-state .desk-refresh-owner {margin-left:4px;gap:3px;padding-left:6px;font-size:11px}
+  .desk .mon-scroll[data-refresh] .desk-sample-state .desk-refresh-owner svg {display:none}
+  .desk .lv-empty.desk-refresh-empty {min-height:0;padding:24px 16px}
+}
+/* A paused local chart has an extra resume action. Give it the same
+   horizontal space as the remote controls without hiding the timestamp. */
+@container monitor (max-width:650px){
+  .desk [data-local-sampling=paused] .mon-tools {flex-wrap:wrap;gap:4px 8px}
+  .desk [data-local-sampling=paused] .mon-tools .mon-toolbar-state {display:flex;margin-left:auto;min-height:28px}
+  .desk [data-local-sampling=paused] .mon-actions {flex-basis:100%;justify-content:flex-end}
+  .desk [data-local-sampling=paused] .mon-actions .desk-refresh-action {margin-right:auto;min-width:78px;height:33px;padding-inline:7px;font-size:12px}
+}
+@container monitor (max-width:460px){
+  .desk [data-local-sampling]:not([data-local-sampling=paused]) .mon-tools:has(.desk-sample-state.quiet) h1 {display:none}
+  .desk [data-local-sampling] .desk-sample-state.quiet {font-size:11px}
+}
+@container monitor (max-width:459px){
+  .desk .mon-scroll[data-refresh] .mon-actions .btn {min-height:33px;height:33px;font-size:12px;padding-inline:7px;gap:4px}
+  .desk .mon-scroll[data-refresh] .mon-actions .desk-refresh-action {min-width:84px}
+  .desk .mon-scroll[data-refresh] .mon-actions .board-selector {height:33px}
+  .desk .mon-scroll:is([data-refresh=snapshot],[data-refresh=ended]) .mon-tools h1 {display:none}
+  .desk .mon-scroll:is([data-refresh=snapshot],[data-refresh=ended]) .mon-tools .mon-toolbar-state {justify-content:flex-start}
+  .desk .mon-scroll:is([data-refresh=snapshot],[data-refresh=ended]) .desk-sample-state {width:100%}
+  .desk .mon-scroll:is([data-refresh=snapshot],[data-refresh=ended]) .desk-sample-state .desk-refresh-owner {margin-left:auto;border:none}
+  .desk .mon-scroll:is([data-refresh=snapshot],[data-refresh=ended]) .desk-refresh-owner bdi {max-width:27cqw}
+}
+@container monitor (max-width:365px){
+  .desk .mon-scroll[data-refresh] .mon-actions .board-selector {width:31px;padding-inline:6px}
+  .desk .mon-scroll[data-refresh] .mon-actions .board-selector>span,.desk .mon-scroll[data-refresh] .mon-actions .board-selector svg:last-of-type {display:none}
+  .desk .mon-scroll[data-refresh] .mon-actions .mon-back svg {display:none}
+  .desk .mon-scroll[data-refresh] .mon-actions .desk-refresh-action {min-width:76px}
+  .desk .mon-scroll[data-refresh] .mon-actions .desk-refresh-action[data-primary=false] svg:not(.sv-spin) {display:none}
+}
+@media(max-height:530px) {
+  .desk .lv-empty.desk-refresh-empty {min-height:0;padding:16px;margin-top:12px;gap:8px}
+  .desk .desk-refresh-empty>svg:not(.sv-spin) {width:19px;height:19px;padding:8px}
+  .desk .desk-refresh-empty p {font-size:13px}
+  .desk-empty-actions {margin-top:2px}
+}
+@media(max-height:410px){
+  .desk .lv-empty.desk-refresh-empty {margin-top:8px;padding:12px 14px;gap:6px}
+  .desk .desk-refresh-empty>svg {display:none}
+  .desk .desk-refresh-empty h2 {font-size:15px}
+  .desk .desk-refresh-empty p {font-size:12px}
+  .desk .desk-empty-actions .btn {min-height:30px;height:30px;padding-inline:9px;font-size:12px}
+}

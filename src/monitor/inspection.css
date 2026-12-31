@@ -1,0 +1,63 @@
+.mon-plot[data-pinned] .mon-cross {
+  border-left: 1px solid var(--primary);
+}
+.mon-plot[data-pinned] .mon-dot {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+.mon-tip[data-pinned] {
+  border-color: color-mix(in srgb,var(--primary) 48%,var(--border));
+}
+.mon-tip[data-pinned] > div:first-child {
+  color: var(--primary);
+  gap: 5px;
+  white-space: nowrap;
+}
+.mon-tip[data-pinned] time {
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.mon-inspect-menu.panel {
+  position: fixed;
+  z-index: 90;
+  width: max-content;
+  max-width: calc(100vw - 10px);
+  max-height: calc(100dvh - 10px);
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--shadow);
+  font-weight: 500;
+  font-size: 13px;
+}
+.mon-inspect-menu .mon-menu-stamp,
+.mon-inspect-menu > button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 7px 10px;
+}
+.mon-inspect-menu .mon-menu-stamp {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+.mon-inspect-menu > button {
+  width: 100%;
+  min-height: 34px;
+  border-radius: 6px;
+  text-align: left;
+  line-height: 1.35;
+}
+.mon-inspect-menu > button svg {flex: none}
+.mon-inspect-menu > button:is(:hover,:focus-visible) {
+  outline-offset: -2px;
+  color: var(--primary);
+  background: var(--primary-soft);
+}

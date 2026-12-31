@@ -1,0 +1,38 @@
+.lv-state,.lv-status,.lv-meta { display:flex; align-items:center; }
+.lv-status { margin-top:var(--gap); padding:12px 17px; gap:12px 22px; flex-wrap:wrap; }
+.lv-state { gap:9px; font-weight:600; color:var(--success); }
+.lv-state i { width:8px;height:8px; border-radius:50%; background:currentColor; box-shadow:0 0 0 4px var(--success-soft); }
+.lv-status.ended .lv-state { color:var(--muted); }
+.lv-status.failed .lv-state { color:var(--warning); }
+.lv-status.ended i,.lv-status.failed i { box-shadow:none; }
+.lv-meta { color:var(--muted); gap:6px 22px; font-size:13px; flex-wrap:wrap; }
+.lv-stop { margin-left:auto; }
+.lv-stop:hover:not(:disabled) { color:var(--danger); background:var(--danger-soft); border-color:var(--danger); }
+.lv-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:32px; gap:14px; min-height:min(58vh,440px); }
+.lv-empty > svg { color:var(--primary); }
+.lv-empty p { color:var(--muted); }
+.lv-detail { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 9px; padding-block:10px; border-bottom:1px solid var(--line); color:var(--muted); font-size:12px; }
+.lv-detail b { grid-column:1/-1; }
+.lv-detail b { overflow-wrap:anywhere; color:var(--text); }
+.lv-detail:last-child { border:0; }
+@media (max-width:840px) {
+  .lv-status { padding:10px 13px; gap:8px 15px; }
+  .lv-meta { gap:5px 12px; font-size:12px; }
+}
+@media (max-width:650px) {
+  .lv-meta { flex-basis:100%; order:3; }
+}
+@media(max-width:440px) {
+  .lv-meta {gap:4px 8px; font-size:11px;}
+  .lv-detail {grid-template-columns:1fr 1fr; gap:4px; }
+  .lv-detail b {grid-column:1/-1;}
+}
+.lv-volumes { margin-top:15px; }
+.lv-volumes h3, .lv-volume > div:first-child { display:flex; align-items:center; gap:8px; justify-content:space-between; }
+.lv-volumes time { color:var(--subtle); font-size:11px; font-weight:400; }
+.lv-volume { font-size:12px; margin-top:12px; color:var(--muted); }
+.lv-volume b { color:var(--text); font-weight:500; overflow-wrap:anywhere; }
+.lv-volume span { display:inline-block; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.lv-volume span + span { margin-left:5px; }
+.lv-disk-bar { height:5px; overflow:hidden; border-radius:4px; background:var(--line); margin-block:5px; }
+.lv-disk-bar i { display:block; height:100%; background:var(--chart-read); border-radius:4px; }
