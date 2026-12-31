@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.manifest text eol=crlf
+*.exe binary
+*.ico binary
+*.png binary
