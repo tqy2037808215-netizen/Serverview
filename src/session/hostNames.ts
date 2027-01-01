@@ -46,7 +46,7 @@ export function nameConflict(name: string, {catalog, saved, peers}: NameRegistry
   if (saved.some(h => h.id !== owner.profileId && used(h.name))) return '已有同名主机配置，请从主机列表连接或换一个名称。'
   if (peers.some(h => h.id !== owner.peerId &&
     !(owner.alias && matchesAlias(h, owner.alias, catalog.refs)) &&
-    !(owner.profileId && owner.profileId === h.profileId) &&
+    !(owner.profileId && (owner.profileId === h.profileId || owner.profileId === h.nextProfileId)) &&
     (used(h.name) || !!h.alias && h.alias !== owner.alias && used(h.alias)))) {
     return '该名称已用于其他主机，请换一个名称。'
   }

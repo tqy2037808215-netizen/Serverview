@@ -14,6 +14,9 @@ export type HostProfile = {
   /** Older books may carry this field. Sampling belongs to the workspace. */
   details?: boolean
   fingerprint?: string
+  /** A workspace override follows exactly one unmodified OpenSSH entry. */
+  sourceAlias?:string
+  sourceRef?:string
 }
 
 type Props = {
@@ -32,7 +35,11 @@ const blank: HostProfile = {
  * connection properties from a caller's object cross the save boundary. */
 export function profileFields(h: HostProfile): HostProfile {
   const { id, name, address, user, port, keyMode, fingerprint } = h
-  return { id, name, address, user, port, keyMode: !!keyMode, ...(fingerprint ? { fingerprint } : {}) }
+  return { id, name, address, user, port, keyMode: !!keyMode, ...(fingerprint ? { fingerprint } : {}), ...sourceFields(h) }
+}
+
+function sourceFields(h:HostProfile){
+  return h.sourceAlias&&h.sourceRef?{sourceAlias:h.sourceAlias,sourceRef:h.sourceRef}:{}
 }
 
 export function hostAddress(value: string) {
@@ -87,7 +94,7 @@ export function validateProfile(values: Draft, base: HostProfile = blank) {
     errors.user = '用户名以字母或下划线开头，最多 63 位，可包含数字、点和连字符。'
   }
   const candidate: HostProfile = {
-    id: base.id, name, address, user, port, keyMode: values.keyMode,
+    id: base.id, name, address, user, port, keyMode: values.keyMode, ...sourceFields(base),
     ...(same && base.fingerprint ? { fingerprint: base.fingerprint } : {}),
   }
   return { errors, candidate, same }
@@ -204,7 +211,7 @@ function Editor({ profile, onSave, onRemove, onClose }: Props) {
     </label>
   }
 
-  const title = removing ? '删除已保存的主机？' : base.id ? '编辑主机' : profile ? '保存主机' : '添加主机'
+  const title = removing ? (base.sourceAlias?'移除应用内配置？':'删除已保存的主机？') : base.id||base.sourceAlias ? '编辑主机' : profile ? '保存主机' : '添加主机'
   return <Modal title={title} width={528} className={'hb-dialog' + (busy ? ' is-busy' : '')} onClose={close}
     footer={<>
       {!removing && changed && base.fingerprint && <span className="hb-recheck">
@@ -216,7 +223,7 @@ function Editor({ profile, onSave, onRemove, onClose }: Props) {
           setFailure(undefined)
           setRemoving(true)
         }}>
-        <Trash2 size={15} />删除主机
+        <Trash2 size={15} />{base.sourceAlias?'移除配置':'删除主机'}
       </button>}
       <button ref={secondary} type="button" className="btn" disabled={busy} onClick={close}>
         {removing ? '返回编辑' : '取消'}
@@ -225,10 +232,11 @@ function Editor({ profile, onSave, onRemove, onClose }: Props) {
         ? <button key="remove" type="button" className="btn danger" disabled={busy} onClick={() => void commit(true)}>
           {busy ? <><LoaderCircle size={15} className="hb-spin" />正在删除</> : '确认删除'}</button>
         : <button key="save" type="submit" form={formId} className="btn primary" disabled={busy}>
-          {busy ? <><LoaderCircle size={15} className="hb-spin" />正在保存</> : base.id ? '保存更改' : '保存主机'}</button>}
+          {busy ? <><LoaderCircle size={15} className="hb-spin" />正在保存</> : base.id||base.sourceAlias ? '保存更改' : '保存主机'}</button>}
     </>}>
     {removing ? <div className="hb-confirm" ref={confirmation}>
       <div><strong>{base.name}</strong><code dir="ltr">{identity}</code></div>
+      {base.sourceAlias&&<p>若原 SSH 别名依然存在，今后将使用本机 SSH 配置。已连接的会话不受影响。</p>}
       <p>将从此 Windows 账号的主机列表中移除这条记录{base.fingerprint && '及已保存的指纹'}。服务器和 SSH 配置不会改变。</p>
     </div> : <form id={formId} ref={form} noValidate autoComplete="off" aria-busy={busy}
       onKeyDown={e => { if (e.key === 'Enter' && (e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault() }}
@@ -257,7 +265,8 @@ function Editor({ profile, onSave, onRemove, onClose }: Props) {
         </div>
         <div className="hb-protection">
           <ShieldCheck size={16} />
-          <p>主机资料和指纹由当前 Windows 账号通过 DPAPI 加密。<br />不保存密码、私钥或私钥路径，不修改 SSH 配置。</p>
+          {base.sourceAlias?<p>仅保存在 Serverview，不修改本机 SSH 配置。<br/>当前会话不变。下次连接使用新配置{draft.keyMode?'，需重新选择密钥':''}。</p>:
+            <p>主机资料和指纹由当前 Windows 账号通过 DPAPI 加密。<br />不保存密码、私钥或私钥路径，不修改 SSH 配置。</p>}
         </div>
       </fieldset>
     </form>}

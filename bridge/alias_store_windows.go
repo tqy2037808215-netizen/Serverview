@@ -163,6 +163,51 @@ func (e *engine) aliasCatalog() sshCatalog {
 	return result
 }
 
+// Description is a local-only lookup. The form supplies the exact catalog
+// entry; no path, authentication input or connection token belongs here.
+func descriptionFields(raw []byte) bool {
+	if len(raw) > 1024 {
+		return false
+	}
+	// The request has already passed JSON decoding. Reject duplicate keys
+	// as well as unexpected fields, even when their values are null.
+	fields := map[string]bool{"op": true, "req": true, "alias": true, "ref": true}
+	reader := json.NewDecoder(bytes.NewReader(raw))
+	if token, err := reader.Token(); err != nil || token != json.Delim('{') {
+		return false
+	}
+	for reader.More() {
+		key, err := reader.Token()
+		name, ok := key.(string)
+		if err != nil || !ok || !fields[name] {
+			return false
+		}
+		if value, err := reader.Token(); err != nil || value == nil {
+			return false
+		}
+		delete(fields, name)
+	}
+	last, err := reader.Token()
+	return err == nil && last == json.Delim('}') && len(fields) == 0
+}
+
+func (e *engine) describeProfile(q request) (any, error) {
+	if e.sshHome == "" {
+		return nil, denied
+	}
+	if q.Password != "" || q.KeyFile != "" || q.Path != "" || q.Token != "" || q.Pin != "" ||
+		!aliasName.MatchString(q.Alias) || len(q.Ref) != 43 || !tokenID.MatchString(q.Ref) {
+		return nil, invalid
+	}
+	profile, ok := profilesAt(e.sshHome)[strings.ToLower(q.Alias)]
+	if !ok || profile.key == "" || profile.alias != q.Alias || sshReference(profile) != q.Ref {
+		return nil, staleAlias
+	}
+	// Never return an identity or open its IdentityFile. Only three editable
+	// values from the checked literal stanza leave this process.
+	return obj{"address": profile.host, "user": profile.user, "port": profile.port}, nil
+}
+
 func (e *engine) renameDisplayName(q request) (any, error) {
 	if e.sshHome == "" || e.profileDir == "" {
 		return nil, denied
@@ -199,8 +244,9 @@ func (e *engine) commitDisplayName(q request, book hostBook) (sshCatalog, error)
 	collides := func(value string) bool {
 		return strings.EqualFold(value, q.Name)
 	}
+	sourceRef := sshReference(source)
 	for _, h := range book.Hosts {
-		if collides(h.Name) {
+		if collides(h.Name) && !h.overrides(source.alias, sourceRef) {
 			return empty, duplicateAlias
 		}
 	}

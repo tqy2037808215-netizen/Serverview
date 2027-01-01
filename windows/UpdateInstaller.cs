@@ -251,7 +251,7 @@ namespace Serverview {
         }
         static void ReportRecovery(string backup) {
             var text="未能确认更新完成。请先检查程序是否正在运行。";
-            if (File.Exists(backup)) text+="\n旧版备份已保留在\n"+backup;
+            if (File.Exists(backup)) text+="\n旧版备份已保留在\n"+UpdateFiles.DisplayPath(backup);
             text+="\n如无法启动，请从项目的 GitHub 发布页重新下载。";
             MessageBox.Show(text,"Serverview 更新恢复",MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }

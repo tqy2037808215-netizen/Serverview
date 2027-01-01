@@ -11,7 +11,7 @@ namespace Serverview {
         // UI-thread state. A fresh page owns a new epoch, and late work can
         // neither resurrect an offer nor send a command into a later page.
         Action<string> publishUpdate;
-        CancellationTokenSource updateOperation;
+        CancellationTokenSource updateOperation, updateOpening;
         UpdateOffer updateOffer;
         UpdatePackage updatePackage;
         int updateRevision, updateEpoch;
@@ -32,6 +32,7 @@ namespace Serverview {
         }
         void StopUpdates() {
             updateEpoch++;
+            if (updateOpening!=null) { updateOpening.Cancel(); updateOpening=null; }
             publishUpdate=null;
             updateAuthorizing=updateApplying=updateTransition=false;
             var task=updateOperation;
@@ -80,16 +81,13 @@ namespace Serverview {
                 emit(rpc.Serialize(new {type="reply",req,value=true}));
                 return;
             }
-            if (!UpdateVisible() || updateApplying || updateAuthorizing || confirming ||
+            if (!UpdateVisible() || updateApplying || updateAuthorizing || updateOpening!=null || confirming ||
                 (updateOperation!=null && !open)) {
                 reject(req,"更新操作暂不可用，请稍后重试。");
                 return;
             }
             if (open) {
-                try {
-                    using (Process.Start(new ProcessStartInfo(UpdateTransport.ReleasesUrl) {UseShellExecute=true})) {}
-                    emit(rpc.Serialize(new {type="reply",req,value=true}));
-                } catch { reject(req,"无法打开浏览器，请在 GitHub 搜索 Serverview。"); }
+                OpenReleasePage(req,emit,reject);
                 return;
             }
             bool install=op=="update.install";
@@ -110,6 +108,37 @@ namespace Serverview {
                 if (!(bool)message["manual"] && automaticAfter>DateTime.UtcNow) return;
                 RunUpdate(false);
             } else RunUpdate(true);
+        }
+
+        async void OpenReleasePage(int req,Action<string> emit,Action<int,string> reject) {
+            int epoch=updateEpoch,visibility=visibilityEpoch;
+            if(updateOpening!=null) {
+                reject(req,"正在核对发行页，请稍候。");
+                return;
+            }
+            var opening=new CancellationTokenSource();
+            updateOpening=opening;
+            var cancel=opening.Token;
+            try {
+                confirming=true;
+                DialogResult consent;
+                try {
+                    consent=MessageBox.Show(this,"将在浏览器中打开 GitHub 发行页。网页和地址栏会显示仓库所有者的账号。继续吗？",
+                        "打开发行页",MessageBoxButtons.YesNo,MessageBoxIcon.Information,MessageBoxDefaultButton.Button2);
+                } finally { confirming=false; }
+                if (consent==DialogResult.Yes && UpdateVisible() && visibility==visibilityEpoch && epoch==updateEpoch) {
+                    var url=await Task.Run(()=>UpdateTransport.ReleasePage(UpdateAccess.Read(),cancel));
+                    if (UpdateVisible() && visibility==visibilityEpoch && epoch==updateEpoch && !cancel.IsCancellationRequested) {
+                        using (Process.Start(new ProcessStartInfo(url) {UseShellExecute=true})) {}
+                    }
+                }
+                if (epoch==updateEpoch) emit(rpc.Serialize(new {type="reply",req,value=true}));
+            } catch (Exception) {
+                if (epoch==updateEpoch) reject(req,"无法打开发行页，请检查网络或仓库访问权限。");
+            } finally {
+                if (updateOpening==opening) updateOpening=null;
+                opening.Dispose();
+            }
         }
 
         void ManageUpdateAccess() {
@@ -218,7 +247,7 @@ namespace Serverview {
             try {
                 if (!await CanInstall(epoch,visibleAt)) { message=BusyUpdate; return; }
                 string prompt="重启并更新到 Serverview "+package.Offer.Version.ToString(3)+"？\n\n"+
-                    "将替换当前程序并重新启动。监控连接会断开，主机资料和设置会保留。\n\n"+UpdateFiles.Executable;
+                    "将替换当前程序并重新启动。监控连接会断开，主机资料和设置会保留。\n\n"+UpdateFiles.DisplayPath(UpdateFiles.Executable);
                 if (MessageBox.Show(this,prompt,"确认更新",MessageBoxButtons.YesNo,
                     MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
                 if (!await CanInstall(epoch,visibleAt)) { message=BusyUpdate; return; }

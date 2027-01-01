@@ -26,6 +26,8 @@ type hostProfile struct {
 	Port        int    `json:"port"`
 	KeyMode     bool   `json:"keyMode"`
 	Fingerprint string `json:"fingerprint,omitempty"`
+	SourceAlias string `json:"sourceAlias,omitempty"`
+	SourceRef   string `json:"sourceRef,omitempty"`
 }
 type hostBook struct {
 	Revision string        `json:"revision"`
@@ -39,10 +41,19 @@ const bookLimit = 512 * 1024
 
 var protectedBook = fail("无法解密当前用户的主机配置。已保留原文件。")
 var staleBook = fail("另一窗口已修改主机，请刷新列表后再操作")
+var duplicateSource = fail("这个 SSH 别名已有独立配置，请刷新列表后编辑。")
 var bookFailure = fail("无法读写加密主机列表，请检查本机配置目录")
 
+// The source is a reference to a specific catalog entry, not a fallback
+// login. Changes in the SSH file must never retarget an existing profile.
+func (h hostProfile) overrides(alias, ref string) bool {
+	return h.SourceAlias != "" && h.SourceAlias == alias && h.SourceRef == ref
+}
+
 func (h hostProfile) valid() bool {
-	return tokenID.MatchString(h.ID) && cleanLabel(h.Name) && h.Name == strings.TrimSpace(h.Name) &&
+	validSource := h.SourceAlias == "" && h.SourceRef == "" ||
+		aliasName.MatchString(h.SourceAlias) && len(h.SourceRef) == 43 && tokenID.MatchString(h.SourceRef)
+	return validSource && tokenID.MatchString(h.ID) && cleanLabel(h.Name) && h.Name == strings.TrimSpace(h.Name) &&
 		(hostname.MatchString(h.Address) || net.ParseIP(h.Address) != nil) && login.MatchString(h.User) && h.Port >= 1 && h.Port <= 65535 &&
 		(h.Fingerprint == "" || fingerprintText.MatchString(h.Fingerprint))
 }
@@ -88,9 +99,14 @@ func readBook(dir string) (hostBook, error) {
 	if json.Unmarshal(plain, &entry) != nil || !tokenID.MatchString(entry.Revision) || entry.Revision == "new" || entry.Hosts == nil || len(entry.Hosts) > 100 {
 		return hostBook{}, protectedBook
 	}
+	sources := make(map[[2]string]bool)
 	for _, host := range entry.Hosts {
-		if !host.valid() {
+		source := [2]string{host.SourceAlias, host.SourceRef}
+		if !host.valid() || sources[source] {
 			return hostBook{}, protectedBook
+		}
+		if host.SourceAlias != "" {
+			sources[source] = true
 		}
 	}
 	return entry, nil
@@ -199,21 +215,40 @@ func (e *engine) updateBook(q request, b hostBook) (any, error) {
 			candidate.Fingerprint = ""
 		} else if at < 0 {
 			return nil, staleBook
+		} else if candidate.SourceAlias != b.Hosts[at].SourceAlias || candidate.SourceRef != b.Hosts[at].SourceRef {
+			// A manual record cannot be converted into an override, and an
+			// existing override cannot be reassigned by editing its fields.
+			return nil, staleBook
 		}
 		candidate.Address = loginAddress(candidate.Address)
 		if !candidate.valid() {
 			return nil, fail("请检查主机名称、用户名、主机地址与端口")
 		}
-		if e.sshHome != "" && (at < 0 || candidate.Name != b.Hosts[at].Name) {
+		creatingOverride := at < 0 && candidate.SourceAlias != ""
+		if creatingOverride || e.sshHome != "" && (at < 0 || candidate.Name != b.Hosts[at].Name) {
 			// The form's list can lag behind a rename in another window.
 			catalog := e.aliasCatalog()
+			matched, collision := false, false
 			for _, row := range catalog.Entries {
-				if strings.EqualFold(candidate.Name, row.Name) || strings.EqualFold(candidate.Name, row.Alias) {
-					return nil, duplicateAlias
+				if candidate.overrides(row.Alias, row.Ref) {
+					matched = true
+					continue
 				}
+				if strings.EqualFold(candidate.Name, row.Name) || strings.EqualFold(candidate.Name, row.Alias) {
+					collision = true
+				}
+			}
+			if creatingOverride && (!matched || catalog.Error != "") {
+				return nil, staleAlias
+			}
+			if collision {
+				return nil, duplicateAlias
 			}
 		}
 		for i, other := range b.Hosts {
+			if i != at && candidate.overrides(other.SourceAlias, other.SourceRef) {
+				return nil, duplicateSource
+			}
 			if i != at && strings.EqualFold(candidate.Name, other.Name) {
 				return nil, fail("已存在同名配置，请换一个名称")
 			}

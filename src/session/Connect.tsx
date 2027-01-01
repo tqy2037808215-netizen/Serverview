@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
-import { CircleAlert, CircleCheck, Fingerprint, KeyRound, LockKeyhole, Monitor, Pencil, Plus, RefreshCw, Save, Search, Server, ShieldCheck, Unplug } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react'
+import { CircleAlert, CircleCheck, Fingerprint, KeyRound, LockKeyhole, Monitor, Pencil, Plus, RefreshCw, Save, Search, Server, Settings2, ShieldCheck, Unplug } from 'lucide-react'
 import { IconButton, Modal } from '../ui'
+import { FileName } from '../files/controls'
 import { hostAddress, pastedEndpoint, validateProfile, type HostProfile } from './HostBook'
 import { matchesAlias, nameConflict, nameIssue, nameKey, recentManual } from './hostNames'
 import { SaveConnection, type SaveMode } from './SaveConnection'
@@ -12,7 +13,7 @@ import { aliasNumber, savedNumber, type HostNumbers } from './hostNumbers'
 import { isRefreshing, refreshBusy, type RefreshState } from './refresh'
 import './connect.css'
 
-export type Linked = Peer & {alias?:string;aliasRef?:string;details?:boolean;keyMode?:boolean;profileId?:string}
+export type Linked = Peer & {alias?:string;aliasRef?:string;details?:boolean;keyMode?:boolean;profileId?:string;nextProfileId?:string}
 export function detailKey({alias,address,port,user}:Pick<Linked,'alias'|'address'|'port'|'user'>){
   return alias ? JSON.stringify(['ssh',alias.toLowerCase()]) :
     JSON.stringify(['login',address.replace(/^\[|\]$/g,'').toLowerCase(),port,user])
@@ -25,6 +26,43 @@ const validPin = (pin:unknown):pin is string=>typeof pin==='string'&&/^SHA256:[A
 // responsible for pending attempts and concurrent updates from other windows.
 const MAX_ONLINE=12
 const MAX_SAVED=100
+
+/** Keep the active control in view as the dialog reflows, without taking
+ * focus away from other controls or moving the user's manual scroll. */
+function revealWithin(area:HTMLElement,control:HTMLElement){
+  if(!control.getClientRects().length)return
+  const view=area.getBoundingClientRect()
+  const field=control.getBoundingClientRect()
+  const label=(control.closest('label')??control).getBoundingClientRect()
+  const hint=control.getAttribute('aria-invalid')==='true'?area.querySelector('#sv-connect-error'):null
+  const top=label.top-5
+  const bottom=(hint?.getBoundingClientRect().bottom??field.bottom)+5
+  if(field.height>view.height){
+    area.scrollTop+=field.top-view.top
+    return
+  }
+  const start=bottom-top<=view.height?top:field.top-3
+  area.scrollTop+=Math.min(start-view.top,Math.max(0,bottom-view.bottom))
+}
+
+function useVisibleFocus(content:RefObject<HTMLElement|null>,feedback?:RefObject<HTMLElement|null>){
+  useLayoutEffect(()=>{
+    const panel=content.current
+    const view=panel?.closest<HTMLElement>('.sv-dialog-body')
+    if(!panel||!view)return
+    const area=feedback?view:panel
+    const observer=new ResizeObserver(()=>{
+      const active=document.activeElement
+      if(active instanceof HTMLElement&&panel.contains(active))revealWithin(area,active)
+      else if(feedback?.current)revealWithin(area,feedback.current)
+    })
+    observer.observe(view)
+    observer.observe(panel)
+    return ()=>observer.disconnect()
+  },[content,feedback])
+}
+
+type LoginField = 'address'|'port'|'name'|'user'|'privateKey'|'password'
 type Props = {
   channel: DesktopChannel
   numbers:HostNumbers
@@ -97,12 +135,22 @@ export function ConnectionForm({channel,numbers,duplicates,known,aliases,labels,
   const fields=useRef<HTMLFormElement>(null)
   const aliasPicker=useRef<HTMLSelectElement>(null)
   const resultView=useRef<HTMLDivElement>(null)
+  useVisibleFocus(fields,resultView)
   const pinView=useRef<HTMLElement>(null)
   const [pending,busy]=useState(false)
   const [accepting,accept]=useState(false)
   const [reviewed,armApproval]=useState('')
   const challengeWindow=useRef(-1)
-  const [error,issue]=useState('')
+  const [error,setError]=useState<{message:string;field?:LoginField}>()
+  function issue(message:string,field?:LoginField){
+    setError(message?{message,field}:undefined)
+  }
+  const invalid=(field:LoginField)=>error?.field===field?
+    {'aria-invalid':true as const,'aria-describedby':'sv-connect-error'}:{}
+  const feedback=(...names:LoginField[])=>error?.field&&names.includes(error.field)&&
+    <p id="sv-connect-error" role="alert" className="sv-issue desk-field-error" data-field={error.field}>
+      <CircleAlert size={14}/><span>{error.message}</span>
+    </p>
   const switchTarget=manual?profile?.id:alias
   const lastOnline=useRef<string|undefined>(undefined)
   const [filled,showFilled]=useState(false)
@@ -187,7 +235,19 @@ export function ConnectionForm({channel,numbers,duplicates,known,aliases,labels,
     lastOnline.current=online?switchTarget:undefined
   },[online,switchTarget])
   useLayoutEffect(()=>{
-    if(!pending&&(error||tested))resultView.current?.scrollIntoView({block:'nearest'})
+    if(pending)return
+    if(!error?.field){
+      if(error||tested)resultView.current?.scrollIntoView({block:'nearest'})
+      return
+    }
+    // Scrolling the form to a trailing notice can hide the input that
+    // just received focus. Keep the field and its inline hint together.
+    const form=fields.current
+    const input=form?.querySelector<HTMLElement>('[aria-invalid=true]')
+    const viewport=form?.closest<HTMLElement>('.sv-dialog-body')
+    if(!input||!viewport)return
+    input.focus({preventScroll:true})
+    revealWithin(viewport,input)
   },[pending,error,tested])
   useLayoutEffect(()=>channel.onIdentity(check=>{
     const proof=challenge.current
@@ -266,8 +326,7 @@ export function ConnectionForm({channel,numbers,duplicates,known,aliases,labels,
     if(manual){
       for(const field of ['name','address','port','user'] as const){
         if(!parsed.errors[field])continue
-        issue(parsed.errors[field]!)
-        form.querySelector<HTMLInputElement>('input[name='+field+']')?.focus()
+        issue(parsed.errors[field]!,pinnedForm?undefined:field)
         return
       }
     }
@@ -288,7 +347,7 @@ export function ConnectionForm({channel,numbers,duplicates,known,aliases,labels,
     // numbers disambiguate them. Only a new manual identity reserves a name.
     if(manual&&!pinnedForm){
       const problem=nameConflict(name,{catalog:{aliases,labels,refs},saved,peers},{peerId:previous?.id})
-      if(problem){issue(problem);return}
+      if(problem){issue(problem,'name');return}
     }
     if(mode==='save'||mode==='saveConnect'){
       if(!manual||pinnedForm||!onSaveOnly){issue('请刷新主机列表后重试。');return}
@@ -301,8 +360,8 @@ export function ConnectionForm({channel,numbers,duplicates,known,aliases,labels,
         return
       }
     }
-    if(manual&&keyMode&&!file){issue('请先选择本机 SSH 私钥。');return}
-    if(manual&&!keyMode&&!secret.current?.value){issue('请输入本次连接的密码。');return}
+    if(manual&&keyMode&&!file){issue('请先选择本机 SSH 私钥。','privateKey');return}
+    if(manual&&!keyMode&&!secret.current?.value){issue('请输入本次连接的密码。','password');return}
     const token=crypto.randomUUID()
     current.current=token
     ask(null)
@@ -428,16 +487,19 @@ export function ConnectionForm({channel,numbers,duplicates,known,aliases,labels,
     }}
       onSubmit={e=>{e.preventDefault();void submit(e.currentTarget)}}>
       <fieldset disabled={pending||persisting} hidden={!!check} className="sv-form desk-form-fields">
-        {!pinnedForm&&(!!aliases.length||staleSource||needsSelection) && <div className="sv-choice-row desk-source-tabs">{[[false,'SSH 配置'],[true,'手动输入']].map(([value,text])=>
+        {!pinnedForm&&(!!aliases.length||staleSource||needsSelection) && <div role="group" aria-label="连接方式" className="sv-choice-row desk-source-tabs">{[[false,'SSH 配置'],[true,'手动输入']].map(([value,text])=>
           <button key={String(text)} type="button" className="btn" aria-pressed={manual===value}
             onClick={()=>switchSource(!!value)}>{text}</button>)}</div>}
         {!manual ? <>
-          <label>本机 SSH 别名<select ref={aliasPicker} data-autofocus className="input" value={needsSelection?'':alias} onChange={e=>chooseAlias(e.target.value)}>
-            {needsSelection&&<option value="" disabled>原 SSH 配置已变化，请重新选择</option>}
-            {aliases.filter(a=>!staleSource||a!==known?.alias).map(a=><option key={a} value={a}>
-              {aliasOption(a)}
-            </option>)}
-          </select></label>
+          <label>本机 SSH 别名
+            <select ref={aliasPicker} data-autofocus className="input"
+              title={needsSelection||!alias?undefined:aliasOption(alias)} value={needsSelection?'':alias} onChange={e=>chooseAlias(e.target.value)}>
+              {needsSelection&&<option value="" disabled>原 SSH 配置已变化，请重新选择</option>}
+              {aliases.filter(a=>!staleSource||a!==known?.alias).map(a=><option key={a} value={a}>
+                {aliasOption(a)}
+              </option>)}
+            </select>
+          </label>
           {needsSelection&&<div role="alert" className="sv-issue"><CircleAlert size={16}/>原别名已删除或指向其他主机。请重新选择连接，或手动核对原地址和账号。</div>}
         </>:<>
           {pinnedForm&&known?<div className="desk-login-profile">
@@ -446,32 +508,44 @@ export function ConnectionForm({channel,numbers,duplicates,known,aliases,labels,
             {profile&&onEdit&&!profileChanged&&<IconButton className="sm" label="编辑配置" onClick={()=>onEdit(profile)}><Pencil size={16}/></IconButton>}
           </div>:<>
           <div className="sv-form-row">
-            <label>主机地址<input name="address" data-autofocus className="input" defaultValue={draft.address} autoCapitalize="none"
-              spellCheck={false} placeholder="主机名、IP 或 用户名@主机:端口"
-              onPaste={e=>{
-                const field=e.currentTarget
-                const text=e.clipboardData.getData('text/plain')
-                if(/[\r\n]/.test(text)){e.preventDefault();issue('请只粘贴一行主机地址。');return}
-                if(field.value&&(field.selectionStart!==0||field.selectionEnd!==field.value.length))return
-                if(fillEndpoint(field,text))e.preventDefault()
-              }}
-              onBlur={e=>fillEndpoint(e.currentTarget,e.currentTarget.value)}/></label>
-            <label>端口<input name="port" className="input" type="number" min="1" max="65535" defaultValue={draft.port}/></label>
+            <label>
+              <span className="desk-address-caption">主机地址<small aria-hidden="true">可粘贴完整地址</small></span>
+              <input {...invalid('address')} name="address" data-autofocus className="input" defaultValue={draft.address} autoCapitalize="none"
+                spellCheck={false} placeholder="主机名或 IP" title="可粘贴 用户名@主机:端口"
+                onPaste={e=>{
+                  const field=e.currentTarget
+                  const text=e.clipboardData.getData('text/plain')
+                  if(/[\r\n]/.test(text)){e.preventDefault();issue('请只粘贴一行主机地址。','address');return}
+                  if(field.value&&(field.selectionStart!==0||field.selectionEnd!==field.value.length))return
+                  if(fillEndpoint(field,text))e.preventDefault()
+                }}
+                onBlur={e=>fillEndpoint(e.currentTarget,e.currentTarget.value)}/>
+            </label>
+            <label>端口<input {...invalid('port')} name="port" className="input" type="number" min="1" max="65535" defaultValue={draft.port}
+              onInvalid={e=>{e.preventDefault();issue('请输入 1–65535 之间的整数。','port')}}/></label>
+            {feedback('address','port')}
           </div>
           <div className="desk-name-user">
-            <label>用户名<input name="user" className="input" defaultValue={draft.user} autoCapitalize="none" placeholder="登录账号" spellCheck={false}/></label>
-            <label>连接名称（可选）<input name="name" className="input" defaultValue={draft.name} maxLength={80} placeholder={defaultName} /></label>
+            <label>用户名<input {...invalid('user')} name="user" className="input" defaultValue={draft.user} autoCapitalize="none" placeholder="登录账号" spellCheck={false}/></label>
+            <label>连接名称（可选）<input {...invalid('name')} name="name" className="input" defaultValue={draft.name} maxLength={80} placeholder={defaultName} /></label>
+            {feedback('user','name')}
           </div>
           {filled&&<small className="desk-login-hint" role="status">已拆分登录地址，请核对用户名和端口。</small>}
           {bookFull&&<small className="desk-login-hint" role="status">已保存 {MAX_SAVED} 台主机。仍可直接连接，新增资料前请先在连接管理中移除不用的配置。</small>}
           </>}
           {profileChanged&&<p role="alert" className="sv-issue">主机资料已变化，请返回连接管理重新选择。</p>}
-          <div className="sv-choice-row desk-source-tabs">
-            <button type="button" className="btn" aria-pressed={!keyMode} onClick={()=>{if(keyMode){clearCredential();setKeyMode(false)}}}><LockKeyhole size={15}/>密码</button>
-            <button type="button" className="btn" aria-pressed={keyMode} onClick={()=>{if(!keyMode){clearCredential();setKeyMode(true)}}}><KeyRound size={15}/>密钥</button>
+          <div className="desk-auth" role="group" aria-label="认证方式">
+            <span>认证方式</span>
+            <div className="sv-choice-row desk-source-tabs">
+              <button type="button" className="btn" aria-pressed={!keyMode} onClick={()=>{if(keyMode){clearCredential();setKeyMode(false)}}}><LockKeyhole size={15}/>密码</button>
+              <button type="button" className="btn" aria-pressed={keyMode} onClick={()=>{if(!keyMode){clearCredential();setKeyMode(true)}}}><KeyRound size={15}/>密钥</button>
+            </div>
           </div>
-          {keyMode && !atLimit && <button className="btn" type="button" disabled={choosing} onClick={pickKey}>
-            <KeyRound size={15}/>{choosing?'正在选择私钥…':file?.name || '选择本机私钥'}</button>}
+          {keyMode && !atLimit && <button className="btn desk-key-choice" type="button" {...invalid('privateKey')} disabled={choosing} onClick={pickKey}
+            title={file?.name}><KeyRound size={15}/>
+            {choosing?'正在选择私钥…':file?.name?<FileName name={file.name}/>:'选择本机私钥'}
+          </button>}
+          {feedback('privateKey')}
         </>}
         {changedTarget?<div role="alert" className="sv-issue"><CircleAlert size={16}/>
           <span>此 SSH 别名的目标已改变。{hostLabel(changedTarget)} 仍在线，请先为新主机改名，避免混淆。改名只在 Serverview 中生效。</span>
@@ -479,16 +553,17 @@ export function ConnectionForm({channel,numbers,duplicates,known,aliases,labels,
           <span>已有 {MAX_ONLINE} 台服务器在线。要连接新主机，请先断开一台空闲的服务器。暂停刷新会保留连接。</span>
         </div>:online?<div className="desk-current-login" role="status">
           <CircleCheck size={17}/><span>此主机已连接，切换后可继续使用已有会话。</span>
-        </div>:<label>{!manual||keyMode?'密钥口令（可选）':'连接密码'}<input type="password" className="input" autoComplete="new-password" ref={secret} disabled={needsSelection||profileChanged}
+        </div>:<label>{!manual||keyMode?'密钥口令（可选）':'连接密码'}<input {...invalid('password')} type="password" className="input" autoComplete="new-password" ref={secret} disabled={needsSelection||profileChanged}
           data-autofocus={pinnedForm||undefined} placeholder="仅本次使用，不保存"/></label>}
+        {feedback('password')}
       </fieldset>
       {check&&<div className="sv-probe desk-fingerprint" role="alert">
         <Fingerprint size={20}/><div><b>{manual?profileLabel??check.name:aliasLabel(alias)}</b>
           <div>{check.endpoint} · {check.keyType}</div><code ref={pinView} tabIndex={0} dir="ltr">{check.fingerprint}</code>
           <p>请通过可信渠道核对指纹。{saveAfterLogin?'连接成功后，Serverview 会在本机加密保存主机资料和指纹。':'仅本次信任，不会改写 known_hosts。'}</p></div>
       </div>}
-      {(error||tested&&!pending&&!check)&&<div ref={resultView}>
-      {error&&<p className="sv-issue" role="alert"><CircleAlert size={16}/>{error}</p>}
+      {(error&&!error.field||tested&&!pending&&!check)&&<div ref={resultView}>
+      {error&&!error.field&&<p className="sv-issue" role="alert"><CircleAlert size={16}/>{error.message}</p>}
       {tested&&!pending&&!check&&<div className="sv-probe desk-fingerprint good" role="status">
         <CircleCheck size={19}/><div><b>连接测试通过，已断开</b><code tabIndex={0} dir="ltr">{tested.pin}</code>
           <p>再次连接时将复核指纹。密码与密钥口令需要重新输入。</p></div>
@@ -498,7 +573,7 @@ export function ConnectionForm({channel,numbers,duplicates,known,aliases,labels,
   </Modal>
 }
 
-type ProfileActions={hosts:HostProfile[];edit:(h?:HostProfile,source?:Linked)=>void;reload:()=>void;error:string}
+type ProfileActions={hosts:HostProfile[];refs:ReadonlyMap<string,string>;edit:(h?:HostProfile,source?:Linked,alias?:string)=>void;reload:()=>void;error:string}
 export function Connections({peers,aliases,labels,aliasError,rename,numbers,duplicates,refresh,book,resume,onDisconnect,onSelect,onClose,onConnect}:{
   numbers:HostNumbers
   duplicates:ReadonlySet<string>
@@ -513,6 +588,7 @@ export function Connections({peers,aliases,labels,aliasError,rename,numbers,dupl
   const [search,setSearch]=useState(resume?.search??'')
   const [detail,reveal]=useState('')
   const results=useRef<HTMLDivElement>(null)
+  useVisibleFocus(results)
   useLayoutEffect(()=>{
     const list=results.current
     if(!list||!resume)return
@@ -548,7 +624,12 @@ export function Connections({peers,aliases,labels,aliasError,rename,numbers,dupl
     const index=row?buttons.findIndex(button=>row.contains(button)):-1
     if(index<0&&source)return
     if(index===0&&direction===-1)list.parentElement?.querySelector<HTMLInputElement>('input[type="search"]')?.focus()
-    else buttons[Math.min(buttons.length-1,index+direction)]?.focus()
+    else {
+      const next=buttons[Math.min(buttons.length-1,index+direction)]
+      if(!next)return
+      next.focus({preventScroll:true})
+      revealWithin(list,next)
+    }
   }
   const identify=(h:Peer)=>h.fingerprint&&<IconButton className="sm desk-pin"
     label={(detail===h.id?'收起':'查看')+'指纹 · '+h.name} aria-expanded={detail===h.id}
@@ -572,20 +653,24 @@ export function Connections({peers,aliases,labels,aliasError,rename,numbers,dupl
       onClick={()=>beginRename(target)}><Pencil size={15}/></IconButton>
   }
   const peerRow=(h:Linked)=><div className="sv-host-result" key={h.id} data-host-row={'peer:'+h.id}>
-        <button title="查看此连接" onClick={()=>onSelect(h.id)}><Server size={17}/><span><strong>{hostLabel(h)}</strong><small>{h.previousAlias?'原配置已变 · ':''}{endpoint(h)}</small></span>
+        <button title="查看此连接" onClick={()=>onSelect(h.id)}><Server size={17}/><span><strong title={hostLabel(h)}>{hostLabel(h)}</strong><small title={endpoint(h)}>{h.nextProfileId?'原连接 · ':h.previousAlias?'原配置已变 · ':''}{endpoint(h)}</small></span>
           <span className={'sv-connect-state '+(!h.connected?'offline':isRefreshing(refresh,h.id)?'online':'standby')}>
             {!h.connected?'已断开':refresh.multi&&refreshBusy(refresh,h.id)?refresh.uncertain?'待确认':'调整中':
               isRefreshing(refresh,h.id)?'刷新中':refresh.multi?'已暂停':'已连接'}
           </span></button>
         {identify(h)}
-        {h.alias&&renameButton(peerTarget(h),hostLabel(h))}
-        {book&&!book.error&&!h.alias&&(()=>{
+        {h.alias&&!h.nextProfileId&&renameButton(peerTarget(h),hostLabel(h))}
+        {book&&!book.error&&h.alias&&!h.nextProfileId&&!h.previousAlias&&book.refs.get(h.alias)&&
+          <IconButton label={'编辑配置 · '+hostLabel(h)} className="sm" title="编辑主机" onClick={()=>book.edit(undefined,h,h.alias)}><Settings2 size={15}/></IconButton>}
+        {/* A moved profile has its own editable row. Never put an editor
+            for the new endpoint next to the old endpoint's identity. */}
+        {book&&!book.error&&!h.alias&&!h.nextProfileId&&(()=>{
           const saved=book.hosts.find(s=>s.id===h.profileId)
           if(saved)return <IconButton label={'编辑配置 · '+saved.name} className="sm" onClick={()=>book.edit(saved,h)}><Pencil size={15}/></IconButton>
           return <IconButton label={'保存主机 · '+h.name} className="sm" onClick={()=>book.edit(undefined,h)}><Save size={15}/></IconButton>
         })()}
         {h.connected?<button className="btn sm" onClick={()=>onDisconnect(h)}><Unplug size={14}/>断开</button>:
-          <button className="btn sm" onClick={()=>onConnect(h)}>重连</button>}
+          <button className="btn sm" title={h.nextProfileId?'打开新配置，核对后再连接':undefined} onClick={()=>onConnect(h)}>重连</button>}
         {identity(h)}
       </div>
   const addPeer=(h:Linked)=>add([hostLabel(h),h.name,h.alias||''],searchEndpoint(h),()=>peerRow(h))
@@ -597,8 +682,8 @@ export function Connections({peers,aliases,labels,aliasError,rename,numbers,dupl
     const link=savedLink(h)
     const label=catalogLabel(h.name,savedNumber(numbers,h.id),duplicates,h.address)
     add([label,h.name],searchEndpoint(link),()=><div className="sv-host-result" key={'saved:'+h.id} data-host-row={'saved:'+h.id}>
-      <button type="button" onClick={()=>onConnect(link)}><Server size={17}/><span><strong>{label}</strong>
-        <small>{endpoint(link)}</small></span>连接</button>
+      <button type="button" onClick={()=>onConnect(link)}><Server size={17}/><span><strong title={label}>{label}</strong>
+        <small title={endpoint(link)}>{endpoint(link)}</small></span>连接</button>
       {identify(link)}
       <IconButton label={'编辑配置 · '+h.name} className="sm" onClick={()=>book.edit(h)}><Pencil size={15}/></IconButton>
       {identity(link)}
@@ -609,9 +694,11 @@ export function Connections({peers,aliases,labels,aliasError,rename,numbers,dupl
     const target:RenameTarget={kind:'ssh',alias:a,name}
     const label=catalogLabel(name,aliasNumber(numbers,a),duplicates)
     add([label,a,name],'',()=><div className="sv-host-result" key={'profile:'+a} data-host-row={'alias:'+a}>
-      <button onClick={()=>onConnect(undefined,a)}><Server size={17}/><span><strong>{label}</strong>
-        <small>本机 SSH 配置{label!==a?' · '+a:''}</small></span>连接</button>
+      <button onClick={()=>onConnect(undefined,a)}><Server size={17}/><span><strong title={label}>{label}</strong>
+        <small title={a}>本机 SSH 配置{label!==a?' · '+a:''}</small></span>连接</button>
       {renameButton(target,label)}
+      {book&&!book.error&&book.refs.get(a)&&<IconButton label={'编辑配置 · '+label} title="编辑主机" className="sm"
+        onClick={()=>book.edit(undefined,undefined,a)}><Settings2 size={15}/></IconButton>}
     </div>)
   })
   peers.filter(h=>!h.connected).forEach(addPeer)
@@ -622,7 +709,10 @@ export function Connections({peers,aliases,labels,aliasError,rename,numbers,dupl
     {book&&!book.error&&<span className="sv-small-note sv-push">手动输入时可选择保存主机</span>}
     <button type="button" className="btn primary" onClick={()=>onConnect()}><Plus size={15}/>新建连接</button>
   </>}>
-    <label className="input sv-field-search"><Search size={16}/><input data-autofocus type="search" value={search} onChange={e=>{setSearch(e.target.value);reveal('')}} placeholder="搜索主机、地址、用户" onKeyDown={e=>{
+    <label className="input sv-field-search"><Search size={16}/><input data-autofocus type="search" value={search} onChange={e=>{
+      setSearch(e.target.value);reveal('')
+      if(results.current)results.current.scrollTop=0
+    }} placeholder="搜索主机、地址、用户" onKeyDown={e=>{
       if(e.nativeEvent.isComposing||e.keyCode===229)return
       if(e.key==='ArrowDown'){e.preventDefault();focusResult(1)}
       if(e.key==='Enter'){

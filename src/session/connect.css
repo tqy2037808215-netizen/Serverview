@@ -1,3 +1,136 @@
+/* Own the field layout in the desktop dialog. The public build does not
+   include all of the preview application's .sv-form rules. */
+.desk-connect-dialog {
+  --login-gap:16px;
+  --login-field-gap:7px;
+  --login-height:38px;
+  --login-row-gap:14px;
+}
+.desk-connect-dialog .sv-dialog-body {
+  container:login / inline-size;
+  scroll-padding-block:9px;
+  overflow-wrap:anywhere;
+}
+.desk-connect-dialog .sv-form {gap:var(--login-gap)}
+.desk-connect-dialog .desk-form-fields {min-width:0;margin:0;border:0;padding:0}
+.desk-connect-dialog .desk-form-fields:disabled {opacity:.75}
+.sv-modal.desk-connect-dialog .desk-form-fields label {
+  display:flex;flex-direction:column;gap:var(--login-field-gap);min-width:0;
+  color:var(--text);font-weight:500;line-height:20px;
+}
+.desk-connect-dialog .desk-form-fields .input {
+  width:100%;max-width:100%;min-width:0;min-height:var(--login-height);
+  font-size:14px;font-weight:400;letter-spacing:0;line-height:1.4;
+  scroll-margin-block:4px;
+}
+.desk-connect-dialog .input::placeholder {color:var(--subtle);opacity:1}
+.desk-connect-dialog select.input {text-overflow:ellipsis;cursor:pointer}
+.desk-connect-dialog select.input:disabled {cursor:default}
+.desk-connect-dialog :is(.sv-form-row,.desk-name-user) {
+  display:grid;align-items:end;gap:var(--login-gap) var(--login-row-gap);
+  grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;
+}
+.desk-connect-dialog .sv-form-row {grid-template-columns:minmax(0,1fr) minmax(90px,21%)}
+.desk-address-caption {
+  display:flex;align-items:baseline;justify-content:space-between;gap:8px
+}
+.desk-address-caption small {color:var(--muted);font-size:12px;font-weight:400}
+.desk-connect-dialog .desk-source-tabs {
+  display:flex;min-width:0;gap:3px;background:var(--soft);border:1px solid var(--line);
+  border-radius:9px;padding:3px;
+}
+.desk-connect-dialog .desk-source-tabs .btn {
+  min-height:calc(var(--login-height) - 6px);min-width:0;flex:1;
+  padding:3px 9px;border-color:transparent;box-shadow:none;color:var(--muted);
+  background:none;transition:background .16s,color .16s;
+}
+.desk-connect-dialog .desk-source-tabs .btn:hover {color:var(--text);background:var(--hover)}
+.desk-connect-dialog .desk-source-tabs .btn[aria-pressed=true] {
+  background:var(--panel);border-color:var(--line);color:var(--primary);
+  box-shadow:0 1px 3px rgb(21 35 60 / 6%);font-weight:600;
+}
+.desk-auth {
+  display:flex;align-items:center;justify-content:space-between;
+  gap:7px;min-width:0;border-top:1px solid var(--line);padding-top:var(--login-gap);
+}
+.desk-auth>span {font-weight:500;flex:none}
+.desk-auth .desk-source-tabs {flex:0 1 194px}
+.desk-connect-dialog .desk-key-choice {
+  max-width:100%;min-width:0;min-height:var(--login-height);white-space:normal;
+}
+.desk-connect-dialog .sv-issue {
+  display:flex;align-items:flex-start;gap:8px;padding:10px 12px;
+  border-radius:8px;overflow-wrap:anywhere;margin:0;
+}
+.desk-connect-dialog .sv-issue>svg {margin-top:2px}
+.desk-connect-dialog .desk-field-error {
+  grid-column:1/-1;min-width:0;padding:0;gap:6px;background:none;
+  font-size:12px;line-height:1.5;margin-top:calc(6px - var(--login-gap));
+}
+.desk-connect-dialog .desk-form-fields [aria-invalid=true] {border-color:var(--danger)}
+.desk-connect-dialog .input[aria-invalid=true]:focus {
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 12%,transparent);
+}
+.desk-connect-dialog .desk-login-hint {margin-top:calc(4px - var(--login-gap) / 2)}
+.desk-connect-dialog .sv-dialog-foot {position:relative;background:var(--panel)}
+.desk-connect-dialog .sv-dialog-foot .primary {min-width:86px}
+.desk-connect-dialog .sv-dialog-foot .btn {padding-inline:15px}
+
+@container login (max-width:330px) {
+  .desk-address-caption small {display:none}
+  .desk-connect-dialog .desk-name-user {grid-template-columns:minmax(0,1fr)}
+  .desk-name-user .desk-field-error[data-field=user] {grid-row:2}
+}
+@container login (max-width:245px) {
+  .desk-connect-dialog .sv-form-row {grid-template-columns:minmax(0,1fr)}
+  .desk-auth {align-items:stretch;flex-direction:column}
+  .desk-auth .desk-source-tabs {flex:none}
+}
+:root[data-density="compact"] .desk-connect-dialog {
+  --login-gap:12px;--login-field-gap:6px;--login-height:35px;
+}
+@media(max-width:550px){
+  .desk-connect-dialog {--login-row-gap:10px}
+  .desk-connect-dialog .sv-dialog-foot {gap:6px}
+  .desk-connect-dialog .sv-dialog-foot .primary {min-width:auto}
+  .desk-connect-dialog .sv-dialog-foot .btn {padding-inline:10px}
+}
+@media(max-height:620px){
+  :root .sv-modal.desk-connect-dialog {
+    --login-gap:11px;--login-field-gap:6px;--login-height:34px;
+  }
+  .desk-connect-dialog .sv-dialog-head,.desk-connect-dialog .sv-dialog-foot {padding:10px 16px}
+  .desk-connect-dialog .sv-dialog-body {padding:3px 16px 12px}
+  .desk-connect-dialog .desk-form-fields .input {font-size:13px}
+}
+@media(max-height:500px){
+  :root .sv-modal.desk-connect-dialog {
+    --login-gap:8px;--login-field-gap:5px;--login-height:32px;
+  }
+  .desk-connect-dialog .sv-dialog-head,.desk-connect-dialog .sv-dialog-foot {padding:7px 16px}
+  .desk-connect-dialog .sv-dialog-body {padding-bottom:9px}
+  .desk-connect-dialog .desk-form-fields .input {padding-block:4px}
+  /* Keep the auth selector and key picker on a single row when both
+     fit, leaving the secret and its error on their own full-width rows. */
+  .sv-modal.desk-connect-dialog .desk-form-fields label {line-height:18px}
+  .desk-connect-dialog .desk-auth {border-top:0;padding-top:0}
+  @container login (min-width:330px) {
+    .desk-form-fields:has(.desk-key-choice) {
+      display:grid;grid-template-columns:minmax(188px,1fr) minmax(128px,40%);
+      align-items:center;column-gap:10px;
+    }
+    .desk-form-fields:has(.desk-key-choice)>* {grid-column:1/-1}
+    .desk-form-fields:has(.desk-key-choice)>.desk-auth {grid-column:1}
+    .desk-form-fields:has(.desk-key-choice)>.desk-key-choice {grid-column:2;min-height:calc(var(--login-height) + 2px)}
+    .desk-auth .desk-source-tabs .btn {padding-inline:5px;gap:4px}
+  }
+}
+@media(max-height:640px) {
+  @container login (min-width:250px) and (max-width:330px) {
+    .desk-connect-dialog .desk-name-user {grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+}
+
 .sv-modal.desk-connect-dialog .desk-fingerprint > div { flex:1; }
 .sv-modal.desk-connect-dialog .desk-fingerprint code {
   color:var(--text);
@@ -10,7 +143,6 @@
   text-align:left;
 }
 .sv-modal.desk-connect-dialog .desk-fingerprint p { color:var(--muted); }
-.desk-connect-dialog .sv-dialog-foot { position:relative; }
 .desk-login-profile, .desk-current-login {
   display:flex; align-items:center; gap:12px; padding:13px 14px; border:1px solid var(--line);
   background:var(--soft); border-radius:9px; min-width:0; overflow-wrap:anywhere;
@@ -24,7 +156,7 @@
 .desk-save-options[aria-expanded=true] {color:var(--primary); border-color:var(--primary)}
 .desk-save-choices {
   position:absolute; z-index:2; bottom:calc(100% - 4px); right:22px; padding:5px;
-  width:min(238px, calc(100% - 32px)); max-height:calc(100dvh - 137px);
+  width:min(238px, calc(100% - 32px)); max-height:calc(100dvh - 102px);
   overflow:auto; border-radius:10px; background:var(--panel); color:var(--text);
   border:1px solid var(--border); box-shadow:var(--shadow); overscroll-behavior:contain;
 }
@@ -46,4 +178,15 @@
     margin-block:3px;
     padding:2px 5px;
   }
+}
+@media(max-height:270px){
+  .desk-connect-dialog .sv-dialog-head,.desk-connect-dialog .sv-dialog-foot {padding-block:4px}
+  .desk-connect-dialog .sv-dialog-foot .btn {min-height:30px;padding-block:3px}
+  .desk-connect-dialog .sv-dialog-body {padding-bottom:5px}
+  .desk-connect-dialog .desk-field-error {line-height:16px}
+  .desk-connect-dialog .desk-save-choices {
+    width:min(174px,calc(100% - 24px));max-height:calc(100dvh - 82px);
+  }
+  .desk-connect-dialog .desk-save-choices button {padding:6px 9px}
+  .desk-connect-dialog .desk-save-choices small {display:none}
 }

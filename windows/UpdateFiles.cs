@@ -30,6 +30,14 @@ namespace Serverview {
         [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
         static extern SafeFileHandle CreateFile(string file, uint access, FileShare share, IntPtr security,
                                                uint disposition, uint flags, IntPtr template);
+        // Recovery prompts may be shared in screenshots. Retain location
+        // context without publishing the local Windows account directory.
+        internal static string DisplayPath(string path) {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (!String.IsNullOrEmpty(home) && path.StartsWith(home.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase))
+                return "%USERPROFILE%\\"+path.Substring(home.TrimEnd('\\').Length+1);
+            return path;
+        }
         internal static string RunningDigest() {
             try { using (var fs=OpenRead(Executable)) return Digest(fs); }
             catch { return ""; } // The workbench can still run from a non-updatable location.

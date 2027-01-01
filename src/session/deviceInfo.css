@@ -7,109 +7,107 @@
   .desk-specs-open span {display:none}
 }
 @media(max-width:600px){.desk .sv-top-tools .icon-btn:last-of-type {margin-right:0}}
-.device-info .sv-dialog-body {container:specs / inline-size;font-variant-numeric:tabular-nums;padding-bottom:16px}
-.device-info .sv-dialog-foot {padding-block:11px}
-.device-info .sv-dialog-foot .ghost {margin-right:auto}
-.device-info .sv-dialog-foot .primary {min-width:72px}
-.device-info :is(strong,bdi,p) {overflow-wrap:anywhere;min-width:0}
-.device-info .spec-header {
-  display:flex;align-items:center;gap:13px;border-radius:11px;
-  background:var(--soft);border:1px solid var(--line);padding:15px 16px;
+
+.device-info .sv-dialog-body {
+  container:specs / inline-size;font-variant-numeric:tabular-nums;padding-bottom:16px;scroll-padding-block:10px;
 }
-.spec-header .spec-icon {
+.device-info .sv-dialog-foot {padding-block:11px}
+.device-info .sv-dialog-foot .primary {min-width:72px}
+.device-info .sv-dialog-foot .ghost {margin-right:auto}
+.device-info .sv-dialog-foot small {font-size:12px;color:var(--muted)}
+.device-info .sv-dialog-foot .spec-partial {color:var(--warning)}
+.device-info :is(strong,bdi,p,span) {overflow-wrap:anywhere;min-width:0}
+.spec-header {
+  display:flex;align-items:center;gap:13px;padding:15px 16px;
+  border:1px solid var(--line);border-radius:11px;background:var(--soft);
+}
+.spec-icon {
   width:42px;height:42px;flex:none;display:grid;place-items:center;color:var(--primary);
   background:var(--primary-soft);border-radius:11px;
 }
-.spec-host {min-width:0;flex:1}
+.spec-host {flex:1;min-width:0}
 .spec-host strong {display:block;line-height:1.35;font-size:17px}
-.spec-meta,.spec-board,.spec-stamp {font-size:12px;line-height:1.5;color:var(--muted)}
+.spec-meta,.spec-board {color:var(--muted);font-size:13px;line-height:1.55}
+.spec-meta {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 0;margin-top:6px}
+.spec-meta>span:not(:last-child) {margin-right:10px;padding-right:10px;box-shadow:1px 0 0 var(--border)}
 .spec-board {margin-top:2px}
-.spec-meta {display:flex;flex-wrap:wrap;gap:3px 0;margin-top:5px;align-items:baseline}
-.spec-meta>span {min-width:0;overflow-wrap:anywhere}
-.spec-meta>span:not(:last-child) {margin-inline-end:9px;padding-inline-end:10px;box-shadow:1px 0 0 var(--border)}
-.spec-stamp {display:grid;justify-items:end;gap:4px;max-width:32%}
-.spec-stamp span {font-size:13px;font-weight:500}
-.spec-stamp[data-live] span {color:var(--success)}
-.spec-stamp time {text-align:right}
-.spec-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
-.spec-box {min-width:0;padding:14px 16px;border:1px solid var(--border);border-radius:11px}
-.device-info .spec-box h3 {display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;font-size:14px;line-height:1.4;margin:0 0 10px}
+.spec-grid {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  --inset:16px;--box-gap:11px;margin-top:12px;
+}
+.spec-box {min-width:0;padding:14px var(--inset);border:1px solid var(--border);border-radius:11px}
+.spec-box h3 {
+  display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;font-size:14px;line-height:1.4;
+  margin:0 0 var(--box-gap);
+}
 .spec-box h3>svg {width:17px;height:17px;color:var(--primary)}
 .spec-box h3>span,.spec-box h3>small {color:var(--muted);font-size:12px;font-weight:400}
-.spec-box h3>span {margin-inline-start:auto;min-width:0;overflow-wrap:anywhere}
+.spec-box h3>span {margin-left:auto}
 .spec-cpu h3>svg {color:var(--chart-cpu)}
 .spec-ram h3>svg {color:var(--chart-memory)}
 .spec-storage h3>svg {color:var(--chart-read)}
 .spec-network h3>svg {color:var(--chart-out)}
-.spec-box p,.spec-empty p {font-size:13px;color:var(--muted);line-height:1.55}
-.spec-cpu {display:flex;flex-direction:column}
-.spec-cpu>strong {font-size:16px;line-height:1.35;font-weight:600;margin:auto 0}
-.spec-cpu .spec-meta {font-size:13px;margin-top:9px}
+.spec-box p,.spec-empty p {font-size:13px;line-height:1.55;color:var(--muted)}
+.spec-cpu,.spec-ram {display:flex;flex-direction:column;align-items:flex-start}
+.spec-cpu>strong {font-size:16px;line-height:1.4}
+.spec-amount {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
+.spec-amount strong {font-size:19px;letter-spacing:-.2px;line-height:1.25}
+.spec-amount>span {color:var(--muted);font-size:12px}
 .spec-gpu,.spec-storage,.spec-network {grid-column:1/-1}
 .spec-card {
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;
-  gap:8px 46px;padding-top:2px;
+  display:grid;grid-template-columns:minmax(0,1fr) 112px 104px;align-items:center;gap:8px 20px;
 }
-.spec-card+.spec-card,.spec-item+.spec-item {border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
-.spec-model {display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 8px}
-.spec-model small {color:var(--primary);font-size:12px;background:var(--primary-soft);border-radius:5px;font-weight:600;padding:1px 6px}
-.spec-model strong {font-size:14px}
-.spec-model span,.spec-card h4 {width:100%;color:var(--muted);font-size:12px;font-weight:400;margin:0}
-.spec-amounts {display:flex;align-items:baseline;gap:3px 10px;justify-content:space-between;flex-wrap:wrap}
-.spec-amounts b {font-size:18px;letter-spacing:-.2px}
-.spec-amounts span {font-size:12px;color:var(--muted)}
-.spec-use {background:var(--line);height:5px;border-radius:6px;overflow:hidden;margin-top:6px}
-.spec-use i {height:100%;display:block;background:var(--chart-memory);border-radius:inherit}
-.spec-gpu .spec-use i {background:var(--chart-ram)}
-.spec-memory .spec-meta:empty {display:none}
-.spec-storage-title {display:flex;gap:8px 20px;align-items:center;justify-content:space-between;margin-bottom:9px}
-.spec-storage-title .disk-summary {width:calc(50% - 23px);margin-top:0;font-size:13px}
-.spec-storage-title .disk-total {justify-content:flex-end}
-.device-info .spec-storage-title h3 {margin-bottom:0;flex:none}
-.spec-storage-title .disk-no-space {display:block;text-align:right}
-.spec-item {display:flex;align-items:baseline;gap:3px 13px;flex-wrap:wrap;font-size:13px}
+.spec-card+.spec-card,.spec-item+.spec-item {
+  border-top:1px solid var(--line);margin-top:10px;padding-top:10px;
+}
+.spec-model {
+  min-width:0;display:grid;align-items:baseline;gap:5px 9px;
+  grid-template-columns:auto minmax(0,1fr);
+}
+.spec-model small {color:var(--primary);font-size:12px;font-weight:600;white-space:nowrap;
+  background:var(--primary-soft);border-radius:5px;padding:1px 6px}
+.spec-model>span {grid-column:2}
+.spec-model>span,.spec-metric>span {font-size:12px;color:var(--muted)}
+.spec-metric {display:grid;gap:2px;text-align:right}
+.spec-metric strong {font-size:16px;letter-spacing:-.1px;line-height:1.4}
+.spec-item {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px;font-size:13px}
 .spec-item>bdi {color:var(--muted)}
-.spec-item>strong {font-weight:500}
-.spec-item>span {margin-left:auto;white-space:nowrap}
-.spec-more {margin-top:11px;border-top:1px solid var(--line)}
+.spec-item>strong {font-weight:500;font-size:14px}
+.spec-item>span {margin-left:auto;font-weight:600;font-size:14px}
+.spec-video .spec-item>span {font-size:12px;color:var(--muted);font-weight:400}
+.spec-more {margin-top:12px;border-top:1px solid var(--line)}
 .spec-more summary {
-  color:var(--muted);list-style:none;display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;
-  padding-top:10px;border-radius:4px;
+  display:flex;align-items:center;gap:6px;list-style:none;color:var(--muted);
+  font-size:13px;cursor:pointer;padding-top:10px;border-radius:4px;
 }
 .spec-more summary:focus-visible {outline:2px solid var(--primary);outline-offset:3px}
 .spec-more summary:hover,.spec-more[open] summary {color:var(--primary)}
-.spec-more summary time {color:var(--muted);margin-left:auto;font-size:12px}
 .spec-more[open] summary svg {transform:rotate(90deg)}
-.device-info .disk-volumes h3 {display:none}
-.device-info .disk-volumes p {font-size:12px;margin-top:9px}
-.device-info .sv-dialog-foot small,.spec-prompt {color:var(--muted);font-size:12px}
-.spec-prompt {grid-column:1/-1}
-.device-info .sv-dialog-foot .spec-partial {color:var(--warning)}
-@media (max-width:380px){
-  .device-info .sv-dialog-foot .primary {min-width:54px}
-  .device-info .sv-dialog-foot {gap:5px}
-  .device-info .sv-dialog-foot small {max-width:8.25em;line-height:1.25;text-align:center;text-wrap:balance}
-}
-.spec-box .spec-item>span,.spec-model>span {white-space:normal;overflow-wrap:anywhere}
-.spec-box .spec-item+p,.spec-box summary+.spec-item {margin-top:9px}
+.spec-box :is(.spec-item,.spec-card)+p,.spec-box summary+.spec-item {margin-top:9px}
 .spec-empty {display:grid;gap:7px;text-align:center;justify-items:center;padding:40px 16px 28px}
-@container specs (max-width:570px) {
-  .spec-grid,.spec-card {grid-template-columns:minmax(0,1fr)}
-  .spec-card {gap:9px}
-  .spec-box {padding:13px}
-  .spec-storage-title {flex-wrap:wrap}
-  .spec-storage-title .disk-summary {width:auto;min-width:min(100%,195px)}
-  .spec-card h4 {float:left;width:auto;margin:6px 9px 0 0}
-  .spec-stamp {max-width:45%}
-  .spec-header .spec-icon {display:none}
+@container specs (max-width:560px) {
+  .spec-grid {grid-template-columns:minmax(0,1fr);--inset:13px;--box-gap:8px;gap:9px;margin-top:9px}
+  .spec-box {padding-block:12px}
+  .spec-card {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px}
+  .spec-model {grid-column:1/-1}
+  .spec-metric {text-align:start}
+  .spec-header {padding:12px}
 }
 @container specs (max-width:390px){
-  .device-info .spec-header {display:grid;gap:9px;padding:12px}
-  .spec-stamp {display:flex;justify-content:space-between;align-items:baseline;max-width:none}
-  .spec-storage-title .disk-summary {flex-basis:100%;text-align:left}
-  .spec-storage-title .disk-total {justify-content:flex-start}
-  .spec-grid {gap:9px;margin-top:9px}
+  .spec-icon {display:none}
+  .spec-meta,.spec-board {font-size:12px}
   .spec-item {column-gap:9px}
-  .spec-item strong {max-width:100%}
-  .spec-amounts b {font-size:16px}
+  .spec-item>strong {max-width:100%}
+  .spec-metric strong {font-size:15px}
+  .spec-empty {padding:20px 8px}
+}
+@media (max-width:380px){
+  .device-info .sv-dialog-foot {gap:5px}
+  .device-info .sv-dialog-foot .primary {min-width:54px}
+  .device-info .sv-dialog-foot small {max-width:8.25em;line-height:1.25;text-align:center;text-wrap:balance}
+}
+@media (max-height:520px) {
+  .device-info .sv-dialog-head,.device-info .sv-dialog-foot {padding-block:7px}
+  .spec-box,.spec-header {padding-block:10px}
+  .spec-grid {gap:8px;--box-gap:7px;margin-top:8px}
 }

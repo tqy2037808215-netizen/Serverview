@@ -42,7 +42,7 @@ namespace Serverview {
         volatile LocalOperations localOperations;
         readonly JavaScriptSerializer rpc = new JavaScriptSerializer {MaxJsonLength=24*1024*1024,RecursionLimit=14};
         static readonly HashSet<string> Allowed = new HashSet<string> {
-            "profiles","profiles.rename","connect","connect.cancel","trust","monitor","monitor.set","monitor.pause","monitor.details","disconnect","cancel","transfer","book.load","book.save","book.remove",
+            "profiles","profiles.rename","profiles.describe","connect","connect.cancel","trust","monitor","monitor.set","monitor.pause","monitor.details","disconnect","cancel","transfer","book.load","book.save","book.remove",
             "process.refresh","process.prepare","process.terminate",
             "list","read","save","version","mkdir","remove","move","files.retry","pty.open","pty.resize","pty.write","pty.close"
         };
@@ -83,7 +83,7 @@ namespace Serverview {
             }
         }
         static bool CatalogRequest(string op) {
-            return op=="profiles" || op=="profiles.rename" || op=="book.load" ||
+            return op=="profiles" || op=="profiles.rename" || op=="profiles.describe" || op=="book.load" ||
                 op=="book.save" || op=="book.remove";
         }
         // One explicit set of remote transport IDs. An empty array pauses

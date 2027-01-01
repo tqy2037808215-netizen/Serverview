@@ -37,7 +37,9 @@ type Props = {
   promote: (id:string)=>void
   manage: ()=>void
   login: (peer?:Linked,alias?:string)=>void
-  edit: (profile:HostProfile)=>void
+  edit: (profile?:HostProfile,source?:Linked,alias?:string)=>void
+  canEdit:boolean
+  refs:ReadonlyMap<string,string>
 }
 
 type Item = {label:string; icon:LucideIcon; run:()=>void; disabled?:boolean; group?:'monitor'|'manage'|'danger'}
@@ -166,7 +168,7 @@ function model(host:Linked,feed?:Feed){
   return host.id==='local'&&cards.length===1?'Windows · '+gpu:cards.length+' × '+gpu
 }
 
-export function HostRail({sources,feeds,current,refresh,numbers,duplicates,aliases,saved,labels,records,rename,choose,promote,manage,login,edit,action,localState,currentMenu}:Props){
+export function HostRail({sources,feeds,current,refresh,numbers,duplicates,aliases,saved,labels,records,rename,choose,promote,manage,login,edit,canEdit,refs,action,localState,currentMenu}:Props){
   const [folded,setFolded]=useState(restoredFold)
   const list=useRef<HTMLDivElement>(null)
   const toggle=useRef<HTMLButtonElement>(null)
@@ -222,11 +224,11 @@ export function HostRail({sources,feeds,current,refresh,numbers,duplicates,alias
     const unavailable=!local && refreshBusy(refresh,h.id)
     const busy=unavailable && (!refresh.uncertain||!!refresh.pending)
     const i=h.railIndex??0
-    const profile=!h.alias&&h.profileId?records.find(item=>item.id===h.profileId):undefined
+    const profile=records.find(item=>item.id===(h.profileId||h.nextProfileId))
     // An alias can be reassigned in another window. Keep this connection's
     // verified label until the parent adopts a matching alias reference.
     const name=hostLabel(h)
-    const change=local?undefined:()=>rename(h.alias?{kind:'ssh',alias:h.alias,name:h.name,peer:h}:
+    const change=local||h.nextProfileId?undefined:()=>rename(h.alias?{kind:'ssh',alias:h.alias,name:h.name,peer:h}:
       profile?{kind:'saved',profile,name:h.name,peer:h}:{kind:'session',name:h.name,peer:h})
     const items:Item[]=[]
     const invoke=(key:HostAction)=>()=>action(h.id,key)
@@ -249,7 +251,8 @@ export function HostRail({sources,feeds,current,refresh,numbers,duplicates,alias
       disabled:unavailable,group:'monitor'})
     items.push({label:'设备信息',icon:PcCase,run:invoke('device'),group:'monitor'})
     if(feeds[h.id])items.push({label:'采集详情',icon:Info,run:invoke('status'),group:'monitor'})
-    if(profile)items.push({label:'编辑主机',icon:SquarePen,run:()=>edit(profile),group:'manage'})
+    if(canEdit&&!local&&(profile||!h.alias||!h.previousAlias&&refs.get(h.alias)))
+      items.push({label:'编辑主机',icon:SquarePen,run:()=>edit(profile,h,profile?undefined:h.alias),group:'manage'})
     if(!local&&h.connected)items.push({label:'断开连接',icon:Unplug,run:invoke('disconnect'),group:'danger'})
     const hardware=model(h,feeds[h.id])
     const at=feeds[h.id]?.frames.at(-1)?.raw?.at
@@ -259,7 +262,7 @@ export function HostRail({sources,feeds,current,refresh,numbers,duplicates,alias
       direct?refresh.uncertain?'待确认':interrupted?'采样中断':'已暂停':
       stamp?'快照 · '+stamp.toTimeString().slice(0,8):'已连接 · 未刷新'
     const sampling=local?localState.phase==='running':running
-    const title=local?['本机',hardware,localState.label].join(' · '):[name,h.previousAlias&&'原 SSH 配置已变化',h.user,hardware,state,
+    const title=local?['本机',hardware,localState.label].join(' · '):[name,h.nextProfileId?'下次连接使用新配置':h.previousAlias&&'原 SSH 配置已变化',h.user,hardware,state,
       stamp&&!running&&Number.isFinite(stamp.getTime())?dateFormat.format(stamp):''].filter(Boolean).join(' · ')
     const item=<HostButton key={h.id} className="sv-machine" aria-pressed={h.id===current}
         data-primary={primary?'true':undefined} data-multi={multi&&!local?'true':undefined}
@@ -269,7 +272,7 @@ export function HostRail({sources,feeds,current,refresh,numbers,duplicates,alias
       <span className="sv-machine-icon">{local?<Monitor size={18}/>:<><Server size={18}/><b>{String(i+1).padStart(2,'0')}</b></>}
         <i className={!h.connected?'offline':sampling?'online':'standby'}/></span>
       <div><strong>{name}</strong>
-        <small>{h.previousAlias?<>{state} · 原配置已变</>:local?sampling?hardware:localState.label:direct?<><span className={running?'desk-rail-status':undefined}>{state}</span> · {hardware}</>:state}</small>
+        <small>{h.nextProfileId?<>{state} · 原连接</>:h.previousAlias?<>{state} · 原配置已变</>:local?sampling?hardware:localState.label:direct?<><span className={running?'desk-rail-status':undefined}>{state}</span> · {hardware}</>:state}</small>
       </div>
       {running?<Activity className="desk-rail-pulse" size={16}/>:current===h.id&&<Check size={15}/>}
     </HostButton>
@@ -292,7 +295,8 @@ export function HostRail({sources,feeds,current,refresh,numbers,duplicates,alias
       const name=catalogLabel(label,i,duplicates)
       const connect=()=>login(undefined,alias)
       const item=<HostButton key={'alias:'+(i??alias)} className="sv-machine desk-alias" name={name} manage={manage}
-          rename={()=>rename({kind:'ssh',name:label,alias})} items={[{label:'连接主机',icon:Server,run:connect}]}
+          rename={()=>rename({kind:'ssh',name:label,alias})} items={[{label:'连接主机',icon:Server,run:connect},
+            ...canEdit&&refs.get(alias)?[{label:'编辑主机',icon:SquarePen,run:()=>edit(undefined,undefined,alias),group:'manage' as const}]:[]]}
           title={'使用 SSH 配置连接 '+name} onClick={connect}>
         <span className="sv-machine-icon"><Server size={18}/><b>{String(i+1).padStart(2,'0')}</b><i/></span>
         <div><strong>{name}</strong><small>SSH 配置</small></div>

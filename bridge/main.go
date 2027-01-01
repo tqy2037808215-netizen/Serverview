@@ -147,6 +147,8 @@ func (e *engine) dispatch(q request) (any, error) {
 		return e.book(q)
 	case "profiles":
 		return e.aliasCatalog(), nil
+	case "profiles.describe":
+		return e.describeProfile(q)
 	case "profiles.rename":
 		return e.renameDisplayName(q)
 	case "connect":
@@ -332,6 +334,11 @@ func (e *engine) serve() {
 		err := json.Unmarshal(raw, &wire)
 		if q.Op == "monitor.set" && err == nil && !readMonitorSet(raw, &q) {
 			err = invalid
+		}
+		if q.Op == "profiles.describe" && (err != nil || !descriptionFields(raw)) {
+			clear(raw)
+			e.reply(q.Req, nil, invalid)
+			continue
 		}
 		if q.Op == "pty.open" && (err != nil || !validPTYOpenFields(raw, q.Host)) {
 			clear(raw)

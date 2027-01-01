@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("Serverview")]
 [assembly: AssemblyProduct("Serverview · GPU 训练工作台")]
 [assembly: AssemblyDescription("GPU 训练工作台")]
-[assembly: AssemblyVersion("0.6.1.0")]
+[assembly: AssemblyVersion("0.6.2.0")]
 
 namespace Serverview {
     internal sealed partial class Workbench : Form {

@@ -42,8 +42,12 @@ export function useHostStore(api:DesktopChannel,catalog:NameRegistry['catalog'],
     edit({revision:book.revision,profile:record&&live?{...record,fingerprint:record.fingerprint||live.fingerprint}:record,source:live,peerId:source?.id})
   }
   async function write(profile:HostProfile, remove:boolean, context:EditRequest, justConnected=false){
-    if(!remove) {
-      const problem=nameConflict(profile.name,{catalog,saved:book.hosts,peers},{peerId:context.peerId,profileId:profile.id})
+    // An alias can be reassigned externally after a record was saved.
+    // Existing, disambiguated names remain valid for endpoint-only edits.
+    if(!remove&&(!profile.id||!book.hosts.some(h=>h.id===profile.id&&h.name===profile.name))) {
+      const linked=profile.sourceAlias&&profile.sourceRef&&catalog.refs.get(profile.sourceAlias)===profile.sourceRef?profile.sourceAlias:undefined
+      if(!profile.id&&profile.sourceAlias&&!linked)throw new Error('SSH 配置已变化，请刷新后重新编辑。')
+      const problem=nameConflict(profile.name,{catalog,saved:book.hosts,peers},{alias:linked,peerId:context.peerId,profileId:profile.id})
       if(problem)throw new Error(problem)
     }
     if(!context.revision||error||context.revision!==book.revision)throw new Error('配置已变更或尚未加载，返回后请刷新。')
@@ -61,7 +65,9 @@ export function useHostStore(api:DesktopChannel,catalog:NameRegistry['catalog'],
     const saved=clean.find(p=>p.name===profile.name&&(!profile.id||p.id===profile.id)&&sameProfile(p,profile))
     if(!remove&&(!saved?.id||source&&source.fingerprint!==saved.fingerprint))
       throw new Error('保存结果未能核对，请刷新主机列表。')
-    return {host,profile:saved}
+    if(saved&&(saved.sourceAlias!==profile.sourceAlias||saved.sourceRef!==profile.sourceRef))
+      throw new Error('主机来源已变化，请刷新后重新核对。')
+    return {host,sourceId:context.peerId,profile:saved}
   }
   function save(profile:HostProfile,remove:boolean){return write(profile,remove,target)}
   function create(profile:HostProfile,peer?:Linked,previous?:Linked){

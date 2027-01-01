@@ -33,9 +33,12 @@ namespace Serverview {
     }
 
     internal static class UpdateTransport {
-        const string Repository = "tqy2037808215-netizen/Serverview";
-        internal const string ReleasesUrl = "https://github.com/" + Repository + "/releases";
-        const string Api = "https://api.github.com/repos/" + Repository + "/releases/";
+        // Use GitHub's stable repository identity. Account handles are not
+        // configuration, credential keys, diagnostics or UI strings.
+        internal const long RepositoryId = 1518188913L;
+        internal static readonly string RepositoryApi = "https://api.github.com/repositories/" +
+            RepositoryId.ToString(CultureInfo.InvariantCulture);
+        static readonly string Api = RepositoryApi + "/releases/";
         const int MaxDocument = 512 * 1024, MaxFile = 128 * 1024 * 1024;
         const string TimeoutMessage = "连接 GitHub 或读取更新超时，请检查网络后重试。";
 
@@ -60,6 +63,33 @@ namespace Serverview {
                     Copy(response, destination, offer, progress, token);
                 return true;
             });
+        }
+
+        // Resolve a browser destination only after an explicit request. The
+        // server controls no scheme, host, path suffix or shell arguments.
+        internal static string ReleasePage(string credential,CancellationToken cancel) {
+            return Run(credential,cancel,12,delegate(HttpClient client,CancellationToken token) {
+                using (var response = Request(client,new Uri(RepositoryApi),false,credential,token))
+                using (var json = new MemoryStream()) {
+                    Copy(response,json,null,null,token);
+                    return BrowserAddress(json.ToArray());
+                }
+            });
+        }
+
+        static string BrowserAddress(byte[] bytes) {
+            try {
+                var repo=Document<Project>(bytes);
+                string owner=repo.owner==null?null:repo.owner.login as string;
+                if (Integer(repo.id)!=RepositoryId ||
+                    !String.Equals(repo.name as string,"Serverview",StringComparison.OrdinalIgnoreCase) ||
+                    !Account(owner)) throw new SerializationException();
+                return "https://github.com/"+owner+"/Serverview/releases";
+            } catch { throw new UpdateFailure("无法确认项目的 GitHub 发行页，已取消打开。"); }
+        }
+        static bool Account(string value) {
+            return !String.IsNullOrEmpty(value) && value.Length<=39 &&
+                Regex.IsMatch(value,@"\A[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\z") && !value.Contains("--");
         }
 
         static HttpClientHandler Handler() {
@@ -140,6 +170,10 @@ namespace Serverview {
         static HttpResponseMessage Open(HttpClient client, long assetId, string credential, CancellationToken token) {
             bool binary = assetId != 0;
             Uri target = new Uri(Api + (binary ? "assets/" + assetId.ToString(CultureInfo.InvariantCulture) : "latest"));
+            return Request(client,target,binary,credential,token);
+        }
+
+        static HttpResponseMessage Request(HttpClient client, Uri target, bool binary, string credential, CancellationToken token) {
             for (int hop = 0; ; hop++) {
                 token.ThrowIfCancellationRequested();
                 using (var request = new HttpRequestMessage(HttpMethod.Get, target)) {
@@ -236,7 +270,17 @@ namespace Serverview {
         // Use explicit data contracts so duplicate known fields are rejected.
         // Keep primitive fields as objects until checked, preventing implicit
         // conversion from e.g. strings or fractional numbers to integers.
+        [DataContract] sealed class Publisher {
+            [DataMember] public object login { get; set; }
+        }
+        [DataContract] sealed class Project {
+            [DataMember(IsRequired=true)] public object id { get; set; }
+            [DataMember(IsRequired=true)] public object name { get; set; }
+            [DataMember(IsRequired=true)] public Publisher owner { get; set; }
+        }
         [DataContract] sealed class Release {
+            [DataMember] public object html_url { get; set; }
+            [DataMember] public Publisher author { get; set; }
             [DataMember(IsRequired=true)] public object tag_name { get; set; }
             [DataMember(IsRequired=true)] public object prerelease { get; set; }
             [DataMember(IsRequired=true)] public object draft { get; set; }
@@ -255,15 +299,33 @@ namespace Serverview {
             return value is int ? (int)value : value is long ? (long)value : 0;
         }
 
-        static string PlainNotes(string body) {
+        // A GitHub-generated changelog can include a compare link and
+        // author mentions. Strip identifiers before crossing into WebView2.
+        static string PlainNotes(Release release) {
             var text = new StringBuilder();
-            foreach (char c in body ?? "") {
-                if (text.Length >= 4096) break;
+            foreach (char c in (release.body as string) ?? "") {
+                if (text.Length >= 8192) break;
                 if (c == '\r' || c == '\n' || c == '\t' ||
                     (!Char.IsControl(c) && Char.GetUnicodeCategory(c) != UnicodeCategory.Format)) text.Append(c);
             }
-            if (text.Length > 0 && Char.IsHighSurrogate(text[text.Length-1])) text.Length--;
-            return text.ToString().Trim();
+            string notes=text.ToString();
+            var flags=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
+            notes=Regex.Replace(notes,@"(?:https?://|(?:www\.|api\.)?github\.com/)[^\s<>()\]]+","[链接]",flags);
+            notes=Regex.Replace(notes,@"(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]+","[已隐藏]",flags);
+            if(notes.IndexOf('@')>=0) {
+                notes=Regex.Replace(notes,@"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+","[邮箱]",flags);
+                notes=Regex.Replace(notes,@"@[A-Za-z0-9][A-Za-z0-9_-]*","[账号]",flags);
+            }
+            var match=Regex.Match(release.html_url as string ?? "",@"\Ahttps://github\.com/([A-Za-z0-9-]{1,39})/",flags);
+            foreach(string name in new[]{match.Success?match.Groups[1].Value:null,
+                                           release.author==null?null:release.author.login as string}) {
+                if(!Account(name))continue;
+                notes=Regex.Replace(notes,@"(?<![A-Za-z0-9-])"+Regex.Escape(name)+@"(?![A-Za-z0-9-])","[账号]",flags);
+            }
+            notes=notes.Trim();
+            if (notes.Length>4096) notes=notes.Substring(0,4096);
+            if (notes.Length>0 && Char.IsHighSurrogate(notes[notes.Length-1])) notes=notes.Substring(0,notes.Length-1);
+            return notes;
         }
 
         // The Framework JSON reader can synthesize a missing closing brace
@@ -300,20 +362,25 @@ namespace Serverview {
             return depth == 0 && previous == '}';
         }
 
+        static T Document<T>(byte[] bytes) {
+            if (!CompleteDocument(bytes)) throw new SerializationException();
+            var encoding=new UTF8Encoding(false,true);
+            encoding.GetCharCount(bytes);
+            var quota=new XmlDictionaryReaderQuotas { MaxDepth=18,MaxArrayLength=4096,MaxStringContentLength=MaxDocument };
+            var contract=new DataContractJsonSerializer(typeof(T),
+                new DataContractJsonSerializerSettings { MaxItemsInObjectGraph=8192 });
+            using (var reader=JsonReaderWriterFactory.CreateJsonReader(bytes,0,bytes.Length,encoding,quota,null)) {
+                var value=(T)contract.ReadObject(reader);
+                if (!reader.EOF || value==null) throw new SerializationException();
+                return value;
+            }
+        }
+
         static UpdateOffer Parse(byte[] bytes, Version current) {
             Release release;
             try {
-                if (!CompleteDocument(bytes)) throw new SerializationException();
-                var encoding = new UTF8Encoding(false, true);
-                encoding.GetCharCount(bytes);
-                var quota = new XmlDictionaryReaderQuotas { MaxDepth=18, MaxArrayLength=4096, MaxStringContentLength=MaxDocument };
-                var contract = new DataContractJsonSerializer(typeof(Release),
-                    new DataContractJsonSerializerSettings { MaxItemsInObjectGraph=8192 });
-                using (var reader = JsonReaderWriterFactory.CreateJsonReader(bytes, 0, bytes.Length, encoding, quota, null)) {
-                    release = (Release)contract.ReadObject(reader);
-                    if (!reader.EOF) throw new SerializationException();
-                    if (release != null && release.body != null) encoding.GetByteCount((string)release.body);
-                }
+                release=Document<Release>(bytes);
+                if(release.body!=null)new UTF8Encoding(false,true).GetByteCount((string)release.body);
             } catch (Exception) { throw new UpdateFailure("GitHub 发行信息格式异常，请稍后重新检查。"); }
             if (release == null || !Object.Equals(release.prerelease, false) || !Object.Equals(release.draft, false))
                 throw new UpdateFailure("未取得正式发行版。预发布版本和草稿不会用于更新。");
@@ -324,7 +391,7 @@ namespace Serverview {
                 throw new UpdateFailure("发行版的版本号不符合要求，请查看发行页。");
             var offer = new UpdateOffer { Version=version, Notes="", Digest="" };
             if (version <= current) return offer;
-            offer.Notes = PlainNotes(release.body as string);
+            offer.Notes = PlainNotes(release);
             Asset selected = null;
             if (release.assets != null) foreach (var asset in release.assets) {
                 if (asset == null || !(asset.name is string)) throw new UpdateFailure("发行版附件信息不完整。");

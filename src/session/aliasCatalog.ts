@@ -64,7 +64,8 @@ export function useAliasCatalog(api:DesktopChannel,adopt:(previous:AliasList,nex
 
 export function checkHostName(target:RenameTarget,name:string,catalog:AliasList,saved:HostProfile[],peers:Linked[]) {
   const issue=nameConflict(name,{catalog,saved,peers},{
-    alias:target.kind==='ssh'?target.alias:undefined,
+    alias:target.kind==='ssh'?target.alias:target.kind==='saved'&&target.profile.sourceAlias&&
+      catalog.refs.get(target.profile.sourceAlias)===target.profile.sourceRef?target.profile.sourceAlias:undefined,
     profileId:target.kind==='saved'?target.profile.id:undefined,
     peerId:target.peer?.id,
   })

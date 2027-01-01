@@ -53,7 +53,8 @@ namespace Serverview {
             string digest=Portable.ComponentHash(entry.FullName);
             var trusted = Verified(path, digest, entry.Length);
             if (trusted != null) return trusted;
-            var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            // Keep the atomic staging path shorter than the longest DLL name.
+            var temp = Path.Combine(Path.GetDirectoryName(path), Path.GetRandomFileName() + ".tmp");
             bool created = false;
             try {
                 using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None)) {

@@ -107,8 +107,8 @@ export function SoftwareUpdate({active,updates,current,blocked,connected,toggle}
     </div>}
     {toggle}
     <div className="up-links">
-      <button type="button" onClick={open} disabled={!!sending||installing} title="在浏览器中打开发行版">
-        <ExternalLink size={14}/>{failed||ready?'手动下载':'查看发行版'}</button>
+      <button type="button" onClick={open} disabled={!!sending||installing} title="在浏览器中打开 GitHub 发行页，网页可能显示仓库所有者">
+        <ExternalLink size={14}/>{sending==='open'?'打开中…':failed||ready?'手动下载':'查看发行版'}</button>
       {ready&&<button type="button" disabled={busy} title="仅清除本次下载，不影响当前版本和配置"
         onClick={()=>void updates.request('discard',state)}><Trash2 size={14}/>移除更新包</button>}
       {!needsAccess&&!ready&&<button type="button" disabled={busy} onClick={authorize}

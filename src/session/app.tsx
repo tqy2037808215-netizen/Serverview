@@ -30,7 +30,8 @@ import { useDeviceViewer } from '../device'
 import { RealFiles as FilesPanel } from './files'
 import { TerminalWorkspace } from './TerminalWorkspace'
 import { DesktopChannel, type ServerMessage } from './channel'
-import { ConnectionForm, Connections, detailKey, type Linked } from './Connect'
+import { ConnectionForm, Connections, detailKey, savedLink, type Linked } from './Connect'
+import { AliasProfile, type ProfileLookup } from './AliasProfile'
 import { DisconnectHost } from './DisconnectHost'
 import { ProfileEditor, type HostProfile } from './HostBook'
 import { sameProfile, useHostStore } from './useHostStore'
@@ -81,25 +82,41 @@ function Desktop(){
   const [modal,dialog]=useState<Dialog>(null)
   const [detailHost,describe]=useState(LOCAL)
   const [edited,edit]=useState<Linked>()
+  const [lookup,lookupProfile]=useState<ProfileLookup>()
   const ssh=useAliasCatalog(api,adoptAliases)
-  const {aliases,labels,refs}=ssh.catalog
+  const {labels,refs}=ssh.catalog
   const [renaming,renameTarget]=useState<{target:RenameTarget;revision:string;position?:HostListPosition;backToAlias?:string}>()
   const [resumeList,restoreList]=useState<HostListPosition>()
   useLayoutEffect(()=>{if(modal!=='list')restoreList(undefined)},[modal])
   const [renamingBusy,setRenamingBusy]=useState(false)
   const store=useHostStore(api,ssh.catalog,peers)
   const [savingConnections,setSavingConnections]=useState(0)
+  // A saved override is valid only for the exact alias + source identity.
+  // If the SSH file is edited externally, never redirect a new SSH target.
+  const overridden=useMemo(()=>{
+    const map=new Map<string,HostProfile>()
+    for(const p of store.hosts){
+      if(p.sourceAlias&&p.sourceRef&&refs.get(p.sourceAlias)===p.sourceRef)map.set(p.sourceAlias,p)
+    }
+    return map
+  },[store.hosts,refs])
+  const aliases=useMemo(()=>ssh.catalog.aliases.filter(a=>!overridden.has(a)),[ssh.catalog.aliases,overridden])
   const resolved=useMemo(()=>peers.map((h):Linked=>{
+    const saved=store.hosts.find(s=>s.id===(h.profileId||h.nextProfileId))||
+      (h.alias&&h.aliasRef&&refs.get(h.alias)===h.aliasRef?overridden.get(h.alias):undefined)
+    if(saved){
+      if(sameProfile(saved,h))return {...h,name:saved.name,keyMode:saved.keyMode,alias:undefined,aliasRef:undefined,
+        profileId:saved.id,nextProfileId:undefined}
+      // Retain the exact endpoint for sessions and transfers. Only a new,
+      // user-confirmed login may use the replacement.
+      return {...h,profileId:undefined,nextProfileId:saved.id}
+    }
     if(h.alias&&h.aliasRef&&h.aliasRef!==refs.get(h.alias)){
       const duplicate=nameKey(labels.get(h.alias)??'')===nameKey(h.name)
-      return {...h,previousAlias:duplicate?'same-label':'changed'}
+      return {...h,previousAlias:duplicate?'same-label':'changed',nextProfileId:undefined,profileId:undefined}
     }
-    if(!h.profileId)return h
-    // A reload may bring in a different endpoint edited in another window.
-    // Never transfer a live connection's label or number to that identity.
-    const saved=store.hosts.find(s=>s.id===h.profileId&&sameProfile(s,h))
-    return saved?{...h,name:saved.name}:{...h,profileId:undefined}
-  }),[store.hosts,peers,refs,labels])
+    return h.profileId||h.nextProfileId?{...h,profileId:undefined,nextProfileId:undefined}:h
+  }),[store.hosts,peers,refs,labels,overridden])
   const availableAliases=useMemo(()=>aliases.filter(a=>!resolved.some(h=>matchesAlias(h,a,refs))),[aliases,resolved,refs])
   const unconnected=useMemo(()=>store.hosts.filter(s=>!resolved.some(h=>h.profileId===s.id&&sameProfile(s,h))),[store.hosts,resolved])
   const {hosts,duplicates}=useMemo(()=>distinguishHosts(resolved,[
@@ -243,7 +260,7 @@ function Desktop(){
       }else if(target.kind==='saved'){
         const saved=await store.save({...target.profile,name},false)
         if(saved.profile?.id!==target.profile.id)throw new Error('保存结果不明确，请在连接管理中刷新配置。')
-        setHosts(rows=>rows.map(h=>h.profileId===target.profile.id&&sameProfile(target.profile,h)?{...h,name}:h))
+        setHosts(rows=>rows.map(h=>!h.alias&&h.profileId===target.profile.id&&sameProfile(target.profile,h)?{...h,name}:h))
       }else{
         if(!hosts.some(h=>h.id===target.peer.id&&(!h.alias||h.previousAlias)&&!h.profileId))
           throw new Error('原连接已变化，请重新选择主机。')
@@ -324,22 +341,57 @@ function Desktop(){
       toast('请先恢复连接组件，再连接主机。','error')
       return
     }
+    if(peer?.nextProfileId&&!peer.connected){
+      const updated=store.hosts.find(s=>s.id===peer?.nextProfileId)
+      if(!updated){dialog('list');toast('连接配置已变化，请重新选择主机。','error');return}
+      peer=savedLink(updated)
+    }
     const saved=peer?.profileId&&store.hosts.find(h=>h.id===peer.profileId&&sameProfile(h,peer))
     const next=saved&&peer?{...peer,...saved,id:peer.id,fingerprint:saved.fingerprint||peer.fingerprint}:peer
     announce(undefined)
     edit(next);setPreferred(alias);dialog('connect')
   }
-  function editProfile(record?:HostProfile,source?:Linked){
-    if(!store.available)return
+  function endProfile(){
+    lookupProfile(undefined)
+    dialog('list')
+  }
+  const receiveProfile=usePanelAction((request:ProfileLookup,record:HostProfile)=>{
+    if(modal!=='profile'||lookup!==request)return
+    if(!store.canSave||refs.get(request.alias)!==request.ref||overridden.has(request.alias)){
+      endProfile()
+      toast('SSH 配置已变化，请刷新主机列表后重新编辑。','error')
+      return
+    }
+    const source=request.source&&peers.find(h=>h.id===request.source?.id&&h.alias===request.alias&&h.aliasRef===request.ref)
     store.start(record,source)
+    lookupProfile(undefined)
+  })
+  function editProfile(record?:HostProfile,source?:Linked,alias?:string){
+    if(!store.canSave){dialog('list');toast('主机配置还未加载，请刷新后再试。','error');return}
+    if(alias){
+      const ref=refs.get(alias)
+      if(!ref||source?.aliasRef&&source.aliasRef!==ref||overridden.has(alias)){
+        dialog('list')
+        toast('SSH 配置已变化，请刷新主机列表后重新编辑。','error')
+        return
+      }
+      lookupProfile({alias,ref,name:labels.get(alias)||alias,source})
+    }else{
+      lookupProfile(undefined)
+      store.start(record,source)
+    }
     dialog('profile')
   }
   async function saveProfile(profile:HostProfile,remove=false){
     const result=await store.save(profile,remove)
     setHosts(old=>old.map(h=>{
-      if(h.id!==result.host&&(!profile.id||h.profileId!==profile.id))return h
-      if(!result.profile||!sameProfile(result.profile,h))return {...h,profileId:undefined}
-      return {...h,profileId:result.profile.id,name:result.profile.name}
+      if(h.id!==result.sourceId&&(!profile.id||(h.profileId!==profile.id&&h.nextProfileId!==profile.id)))return h
+      if(!result.profile) {
+        const name=h.alias&&h.aliasRef===refs.get(h.alias)?labels.get(h.alias)??h.alias:h.name
+        return {...h,name,profileId:undefined,nextProfileId:undefined}
+      }
+      if(!sameProfile(result.profile,h))return {...h,profileId:undefined,nextProfileId:result.profile.id}
+      return {...h,profileId:result.profile.id,nextProfileId:undefined,name:h.alias?h.name:result.profile.name}
     }))
     dialog('list')
     toast(remove?'已移除主机配置，现有连接不受影响':'主机配置已加密保存，下次连接时生效','success')
@@ -773,7 +825,7 @@ function Desktop(){
           labels={labels} records={store.hosts} rename={openRename}
           aliases={availableAliases} saved={unconnected} choose={choose} action={hostAction} localState={localState} currentMenu={currentMenu}
           promote={id=>{choose(id);startRefresh(id)}} manage={()=>dialog('list')}
-          login={connect} edit={editProfile}/>
+          login={connect} edit={editProfile} canEdit={store.canSave} refs={refs}/>
       </div>
       <div className="sv-side-bottom">
         <button className="sv-nav" aria-label="设置" title={settingsTitle} data-update-badge={badge||undefined} onClick={()=>dialog('settings')}><Settings2 size={18}/><span>设置</span></button>
@@ -854,16 +906,17 @@ function Desktop(){
     {modal==='device'&&<DeviceInfo key={detailHost} name={described?hostLabel(described):'主机已移除'}
       local={detailHost===LOCAL} connected={!!described?.connected} enabled={described?.details!==false}
       readInventory={detailHost===LOCAL&&hasInventory?readInventory:undefined}
-      feed={described?feeds[detailHost]:undefined} background={view.background}
+      feed={described?feeds[detailHost]:undefined}
       busy={detailHost!==LOCAL&&refreshBusy(refresh,detailHost)}
-      sampling={detailHost===LOCAL?localState.label:undefined} running={detailHost===LOCAL?localState.phase==='running':isRefreshing(refresh,detailHost)}
+      running={detailHost===LOCAL?localState.phase==='running':isRefreshing(refresh,detailHost)}
       details={described&&feeds[detailHost]?()=>openDetails(detailHost):undefined} close={()=>dialog(null)}/>}
     {modal==='list'&&<Connections peers={hosts} aliases={availableAliases} numbers={numbers} duplicates={duplicates}
         labels={labels} rename={openRename} resume={resumeList} aliasError={ssh.catalog.error}
         refresh={refresh}
-        book={store.available?{hosts:store.hosts,error:store.error,reload:reloadProfiles,edit:editProfile}:undefined}
+        book={store.available?{hosts:store.hosts,error:store.error,reload:reloadProfiles,edit:editProfile,refs}:undefined}
         onClose={close} onSelect={choose} onConnect={connect} onDisconnect={stop}/>}
-    {modal==='profile'&&<ProfileEditor profile={store.profile} onClose={()=>dialog('list')}
+    {modal==='profile'&&lookup&&<AliasProfile request={lookup} api={api} onReady={receiveProfile} onCancel={endProfile}/>}
+    {modal==='profile'&&!lookup&&<ProfileEditor profile={store.profile} onClose={endProfile}
       onSave={h=>saveProfile(h)} onRemove={store.profile?.id?h=>saveProfile(h,true):undefined}/>}
     {modal==='rename'&&renaming&&<RenameHost target={renaming.target} onClose={()=>dismissRename()} save={saveRename}/>}
     {modal==='connect'&&<ConnectionForm channel={api} numbers={numbers} duplicates={duplicates} aliases={aliases} labels={labels} refs={refs} preferred={preferred} peers={hosts}
