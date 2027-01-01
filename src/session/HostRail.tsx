@@ -1,7 +1,7 @@
 import { useCallback, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  Activity, ArrowUpToLine, Check, FolderOpen, Info, Monitor, Pause, Pencil,
+  Activity, ArrowUpToLine, Check, FolderOpen, Info, Monitor, Pause, PcCase, Pencil,
   Play, Plug, Server, Settings2, SquarePen, SquareTerminal, Unplug, type LucideIcon,
 } from 'lucide-react'
 import { DisclosureTriangle } from '../ui'
@@ -15,7 +15,7 @@ import type { LocalSampling } from './useFeedHistory'
 import { aliasNumber, savedNumber, type HostNumbers } from './hostNumbers'
 import './hostRail.css'
 
-export type HostAction = 'overview'|'files'|'shell'|'status'|'pause'|'resume'|'retry'|'retryPause'|'disconnect'
+export type HostAction = 'overview'|'device'|'files'|'shell'|'status'|'pause'|'resume'|'retry'|'retryPause'|'disconnect'
 export type HostMenuTrigger = (node:HTMLButtonElement,x:number,y:number)=>void
 
 type Props = {
@@ -247,6 +247,7 @@ export function HostRail({sources,feeds,current,refresh,numbers,duplicates,alias
       run:invoke(running?'pause':'resume'),disabled:unavailable,group:'monitor'})
     else if(h.connected)items.push({label:'设为刷新主机',icon:ArrowUpToLine,run:makePrimary,
       disabled:unavailable,group:'monitor'})
+    items.push({label:'设备信息',icon:PcCase,run:invoke('device'),group:'monitor'})
     if(feeds[h.id])items.push({label:'采集详情',icon:Info,run:invoke('status'),group:'monitor'})
     if(profile)items.push({label:'编辑主机',icon:SquarePen,run:()=>edit(profile),group:'manage'})
     if(!local&&h.connected)items.push({label:'断开连接',icon:Unplug,run:invoke('disconnect'),group:'danger'})

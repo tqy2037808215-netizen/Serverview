@@ -1,0 +1,6 @@
+// Only the public verification key belongs in the distribution.
+namespace Serverview {
+    internal static class UpdateKey {
+        internal const string Modulus = "xFpbx+WQttUWcUkY0uGdHoHZzpqwoR0hq19ncMyFLVCTlw/El+CHi9bdtkJoj0K2jx4G76BI2PsaQPJJAEMfnU5aLLXn2wmejxBNpUyalvwXSG42BYMR0kBhMTlTG9kpvF+mNaTYwsx3kiV6ym6z8dFlaDMqmVbo1kIdhPHnmPYC1/v4K3BT19PikmuCAUodXpvRiroWzdTMAmUf+6UPNx52WJNkvFr9Ga7HAJ3OtZqVNxoj/zs0CNBPs3Uj2ouiEg8Dwg6RG4yw8B0CMtJvynKeYPxg80x8JAs/ivAxRjSHtviqj51U1t1mMPKBc0ocJJGBcY8g7Vt7KhF83lLuhio29guklQEAwydE1vJH/DOB04q3vunYt7EWeuI6DroaqtasmZTJnqt3OQnojyaIbi3YnC+lZTxPldE8+wU3MJ8FWByg1FIZWiu/Jk+O0sYWDvMMa9qP/76Q9DZ4X3Ud9DqLg2mbelzo/KcRs48gyCOmd/w9p4hiss5zJsiqFLqt";
+    }
+}

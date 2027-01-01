@@ -1,5 +1,6 @@
 import type { FilesAPI, PTYAPI, PTYEvent, TransferProgress, WindowState } from './types'
 import type { Incoming } from '../live/feed'
+import type { UpdateState } from './updates'
 
 type Native = {
   addEventListener(name:'message', listener:(e: MessageEvent) => void):void
@@ -10,7 +11,8 @@ type Native = {
 export type IdentityCheck = {type:'fingerprint';token:string;name:string;endpoint:string;keyType:string;fingerprint:string}
 export type ServerMessage =
   | (Incoming & {epoch?:number})
-  | {type:'capabilities';book?:boolean;version?:string;tray?:boolean;background?:boolean;visibility?:number;catalogCheck?:boolean}
+  | {type:'capabilities';hardware?:boolean;book?:boolean;version?:string;tray?:boolean;background?:boolean;visibility?:number;catalogCheck?:boolean;updates?:boolean}
+  | {type:'update';state:UpdateState}
   | {type:'window.visibility';background:boolean;visibility?:number}
   | {type:'tray';action:'settings'|'pause'|'resume';revision:number}
   | {type:'trayAvailability';available:boolean}
@@ -19,13 +21,23 @@ export type ServerMessage =
   | {type:'monitor';host:string;ticket:number;event:Incoming}
 
 type Pending = {op:string;resolve:(result:any)=>void;reject:(error:Error)=>void;timer?:number;openToken?:string}
-const independent=(op:string)=>op==='local'||op==='app.info'||op==='tray.state'||op==='tray.hide'
+const independent=(op:string)=>op==='local'||op==='device.local'||op==='app.info'||op==='tray.state'||op==='tray.hide'||op.startsWith('update.')
+// Include requests before React receives a terminal count, draft flag or transfer row.
+const blocksRestart=new Set(['connect','connect.cancel','disconnect','pickKey','pickLocal','book.save','book.remove',
+  'profiles.rename','save','mkdir','remove','move','transfer','cancel','pty.open','pty.close','process.terminate'])
 type AnyEvent = ServerMessage | IdentityCheck | PTYEvent | TransferProgress | { type:'reply'; req:number;value?:unknown;error?:string;unavailableHosts?:unknown }
 
 export class DesktopChannel {
   private readonly channel=(window as Window & {chrome?:{webview?:Native}}).chrome?.webview
   private seq=0
   private pending=new Map<number,Pending>()
+  private workCount=0
+  private readonly workListeners=new Set<()=>void>()
+  hasPendingWork=()=>this.workCount>0
+  watchWork=(fn:()=>void)=>{
+    this.workListeners.add(fn)
+    return ()=>{this.workListeners.delete(fn)}
+  }
   private abandonedOpens=new Map<number,string>()
   private adopted=new Set<string>()
   private cleanup=new Map<string,string>()
@@ -106,7 +118,7 @@ export class DesktopChannel {
     if(!data || typeof data!=='object')return
     // The Windows sampler is independent of the child process. Once the
     // child has failed, its buffered messages must not revive a lost peer.
-    if(this.broken&&!['start','sample','end','reply','capabilities','tray','trayAvailability','window.visibility'].includes(data.type))return
+    if(this.broken&&!['start','sample','end','reply','capabilities','tray','trayAvailability','window.visibility','update'].includes(data.type))return
     // Invalidate process approvals synchronously, even if React batches a
     // hide and a restore in one turn before a queued click is delivered.
     if(data.type==='capabilities'||data.type==='window.visibility'){
@@ -168,7 +180,7 @@ export class DesktopChannel {
   }
   call=<T = void>(op:string, data:Record<string,unknown>={}): Promise<T> => {
     const req=++this.seq
-    return new Promise<T>((resolve,reject)=>{
+    const response=new Promise<T>((resolve,reject)=>{
       if(!this.channel || (this.broken&&!independent(op)&&op!=='bridge.restart')){reject(new Error('连接组件不可用，请先恢复连接组件。'));return}
       if(op==='connect'&&this.abandonedOpens.size>=128){
         reject(new Error('连接组件持续未回应取消请求，请稍后重试。已有连接不会被断开。'))
@@ -178,7 +190,7 @@ export class DesktopChannel {
       if(!['pickLocal','pickKey','transfer'].includes(op)){
         const opening=op==='connect'
         if(opening&&typeof data.token==='string')pending.openToken=data.token
-        const wait=opening?90000:45000
+        const wait=opening?90000:op==='device.local'?6000:45000
         pending.timer=window.setTimeout(()=>{
           // A manual cancel and a deadline retire the same pending entry.
           // Keep its request IDs, never the form or its authentication data.
@@ -191,6 +203,12 @@ export class DesktopChannel {
       try{this.channel.postMessage({...data,op,req})}
       catch{clearTimeout(pending.timer);this.pending.delete(req);reject(new Error('请求发送失败'))}
     })
+    if(blocksRestart.has(op)){
+      if(++this.workCount===1)for(const fn of this.workListeners)fn()
+      const finish=()=>{if(--this.workCount===0)for(const fn of this.workListeners)fn()}
+      void response.then(finish,finish)
+    }
+    return response
   }
   directoryChanged:(path:string)=>void=()=>{}
   files: FilesAPI = {

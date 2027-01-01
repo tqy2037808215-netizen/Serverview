@@ -1,0 +1,77 @@
+/* A separate capacity row keeps storage and throughput units independent. */
+.disk-summary {
+  display:grid;gap:5px;min-width:0;margin-top:7px;color:var(--muted);
+  font-size:12px;font-weight:400;line-height:1.4;font-variant-numeric:tabular-nums;
+}
+.disk-total {display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px}
+.disk-total>* {white-space:nowrap}
+.disk-total b,.disk-totals b {font-weight:600;color:var(--text)}
+.disk-total b {font-size:1.08em}
+.disk-summary[data-state=partial] .disk-lead,.disk-summary[data-state=denied],
+.disk-volumes .disk-caution {color:var(--warning)}
+.disk-summary[data-full] .disk-total b,.lv-volume[data-full]>span:first-of-type {color:var(--danger)}
+.disk-meter,.disk-volumes .lv-disk-bar {
+  display:flex;overflow:hidden;border-radius:6px;height:5px;background:var(--line);
+}
+.disk-meter i,.disk-volumes .lv-disk-bar i {height:100%;background:var(--chart-read);border-radius:0}
+.disk-meter .disk-reserved,.disk-volumes .lv-disk-bar .disk-reserved,.disk-reserve-label::before {
+  background:repeating-linear-gradient(120deg,var(--subtle) 0 2px,var(--border) 2px 4px)
+}
+[data-full] .disk-meter i:first-child {background:var(--danger)}
+.disk-no-space {color:var(--muted)}
+.board-secondary .mon-disk .disk-summary {max-width:320px}
+.board-feature.mon-disk .board-measures {
+  display:flex;align-items:center;justify-content:space-between;gap:12px 22px;flex-wrap:wrap;margin-top:14px;
+}
+.board-feature.mon-disk .mon-rates {margin:0;align-items:center;gap:6px 26px}
+.board-feature.mon-disk .disk-summary {flex:0 1 clamp(240px,24cqw,430px);font-size:14px;margin:0}
+.board-feature.mon-disk .disk-total {gap:0 7px}
+.board-feature.mon-disk .disk-total b {font-size:clamp(21px,1.75cqw,29px);line-height:1.1}
+.board-feature.mon-disk .disk-meter {height:6px}
+.board-feature.mon-disk .disk-no-space {display:block;flex:0 1 auto}
+
+.disk-volumes.lv-volumes {margin:0;min-width:0;font-variant-numeric:tabular-nums}
+.mon-detail .disk-volumes {padding-bottom:15px;margin-bottom:13px;border-bottom:1px solid var(--line)}
+.disk-volumes h3 {flex-wrap:wrap;gap:4px 10px}
+.disk-volumes time {font-size:12px;color:var(--muted);white-space:nowrap}
+.disk-totals {display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;color:var(--muted);font-size:13px}
+.disk-totals>span {white-space:nowrap}
+.disk-volumes .disk-note,.disk-volumes .disk-caution {font-size:12px;line-height:1.6;margin:9px 0 0;color:var(--muted)}
+.disk-volumes .disk-caution {color:var(--warning)}
+.disk-volume-list {display:grid;gap:13px 22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,305px),1fr));margin-top:14px}
+.disk-volumes .lv-volume {min-width:0;margin:0}
+.disk-volumes .lv-volume>div:first-child {flex-wrap:wrap;gap:2px 10px}
+.disk-volumes .lv-volume b {font-size:13px;font-weight:600;min-width:0}
+.disk-volumes .lv-volume small {font-size:12px}
+.disk-volumes .lv-volume>span {margin-right:12px}
+.disk-volumes .lv-volume>span+span {margin-left:0}
+.disk-volumes .disk-alias {display:block;overflow-wrap:anywhere}
+.disk-alias bdi+bdi::before {content:' · '}
+.disk-reserve-label::before {content:'';display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.disk-volumes .lv-disk-bar {margin-block:6px}
+
+@container monitor (min-width:1080px){
+  .board-secondary .mon-disk .board-card-head {padding-bottom:4px}
+  .board-secondary .mon-disk .mon-rates {gap:1px}
+  .board-secondary .mon-disk .disk-summary {margin-top:6px;gap:4px}
+}
+@container monitor (min-width:1080px) and (max-height:820px){
+  .board-secondary .mon-disk .board-card-head {padding-bottom:2px}
+  .board-secondary .mon-disk .mon-rates strong {font-size:18px}
+  .board-secondary .mon-disk .disk-summary {margin-top:4px;gap:3px}
+}
+@container monitor (min-width:1450px) and (min-height:850px){
+  .board-secondary .mon-disk .disk-summary {font-size:13px;gap:6px;margin-top:10px}
+}
+@container monitor (min-width:2020px) and (min-height:1050px){
+  .board-secondary .mon-disk .disk-summary {font-size:15px}
+  .board-secondary .mon-disk .disk-meter {height:6px}
+}
+@container monitor (max-width:1079px){
+  .board-secondary .mon-disk .mon-rates {min-height:26px}
+  .board-secondary .mon-disk .disk-summary {margin-top:3px}
+}
+@container monitor (max-width:650px){
+  .board-feature.mon-disk .board-measures {gap:8px;margin-top:9px}
+  .board-feature.mon-disk .disk-summary {flex:1 1 100%}
+}

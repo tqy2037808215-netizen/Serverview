@@ -43,7 +43,23 @@ export type ProcessSnapshot = {
   status:'ok'|'partial'|'denied'|'unavailable'
   rows:ProcessRow[]
 }
-export type Mount = {name:string; at:number; usedMiB:Maybe; availableMiB:Maybe; totalMiB:Maybe}
+export type MountStatus = 'ok'|'partial'|'denied'|'unavailable'
+export type DeviceSpecs = {
+  os?:string
+  kernel?:string
+  arch?:string
+  cpu?:string
+  sockets?:number
+  physicalCores?:number
+  threads?:number
+  installedMiB?:number
+  board?:string
+  gpuDriver?:string
+  storage?:{name:string;model?:string;totalMiB?:number}[]
+  links?:{name:string;model?:string;speedMbps?:number}[]
+}
+/** Opaque grouping key scoped to this snapshot only. */
+export type Mount = {name:string; volumeId?:string; at:number; usedMiB:Maybe; availableMiB:Maybe; totalMiB:Maybe}
 export type LiveGpu = {
   index: number
   name: string
@@ -73,6 +89,8 @@ export type LiveReading = {
   coreIds?:number[]
   interfaces?: { name: string; rxBps: Maybe; txBps: Maybe }[]
   disks?: { name: string; readBps: Maybe; writeBps: Maybe }[]
+  device?:DeviceSpecs
+  mountStatus?:MountStatus
   mounts?:Mount[]
   processes?:ProcessSnapshot
 }
@@ -85,5 +103,7 @@ export type LinuxFrame = {
   diskstats: string
   net: string
   processes?:ProcessSnapshot
+  device?:DeviceSpecs
+  mountStatus?:MountStatus
   mounts?:Mount[]
 }

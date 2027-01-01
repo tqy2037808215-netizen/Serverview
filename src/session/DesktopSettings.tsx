@@ -1,9 +1,11 @@
 import { chartMinutes, rangeLabel } from '../monitor/ChartRange'
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Activity, AppWindow, CircleAlert, Info, Palette, RotateCcw, SquareTerminal } from 'lucide-react'
+import { Activity, AppWindow, ArrowUpCircle, CircleAlert, Info, Palette, RotateCcw, SquareTerminal } from 'lucide-react'
 import { AppearanceControls, defaults, type Preferences } from '../shell/Preferences'
 import { Modal } from '../ui'
 import { desktopDefaults, type DesktopOptions } from './options'
+import { SoftwareUpdate } from './SoftwareUpdate'
+import type { SoftwareUpdates } from './updates'
 import './settings.css'
 
 type Props = {
@@ -15,14 +17,19 @@ type Props = {
   onSave: (value: DesktopOptions, replaceAll: boolean) => void
   onClose: () => void
   extra: ReactNode
+  software?: { controller: SoftwareUpdates; current: string; badge: string; start: boolean; blocked: string; connected: boolean }
+  onDraft: (changed:boolean) => void
 }
 
-const categories = [
+const defaultTabs = [
   { key: 'appearance', label: '外观', title: '外观设置', icon: Palette },
   { key: 'window', label: '窗口与托盘', title: '窗口与托盘', icon: AppWindow },
   { key: 'monitor', label: '监控', title: '监控设置', icon: Activity },
   { key: 'workspace', label: '文件与终端', title: '文件与终端', icon: SquareTerminal },
 ] as const
+const updateTab = { key:'updates', label:'软件更新', title:'软件更新', icon:ArrowUpCircle }
+const fullTabs = [...defaultTabs,updateTab]
+const shortLabels = ['外观','托盘','监控','文件终端','更新']
 
 type SwitchKey = { [K in keyof DesktopOptions]: DesktopOptions[K] extends boolean ? K : never }[keyof DesktopOptions]
 const fontSizes = Array.from({ length: 14 }, (_, i) => i + 11)
@@ -54,11 +61,17 @@ function Choice<T extends number>({ title, note, choices, value, format, onChang
   </label>
 }
 
-export function DesktopSettings({ prefs, onPreview, options, singleKeeper, trayAvailable, onSave, onClose, extra }: Props) {
+export function DesktopSettings({ prefs, onPreview, options, singleKeeper, trayAvailable, onSave, onClose, extra, software, onDraft }: Props) {
   const [draft, setDraft] = useState(options)
   const [reset, setReset] = useState(false)
   const replaceAll = useRef(false)
-  const [active, setActive] = useState(0)
+  const categories = software ? fullTabs : defaultTabs
+  const [active, setActive] = useState(software?.start ? defaultTabs.length : 0)
+  const original = useRef(prefs).current
+  const changed = prefs.theme!==original.theme || prefs.density!==original.density ||
+    (Object.keys(options) as (keyof DesktopOptions)[]).some(key=>draft[key]!==options[key])
+  useLayoutEffect(()=>{ onDraft(changed) }, [changed,onDraft])
+  useLayoutEffect(()=>()=>onDraft(false), [onDraft])
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 600px)').matches)
   const tabs = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -164,13 +177,14 @@ export function DesktopSettings({ prefs, onPreview, options, singleKeeper, trayA
       <button type="button" className="btn" onClick={onClose}>取消</button>
       <button type="button" className="btn primary" onClick={() => onSave(draft, replaceAll.current)}>保存</button>
     </>}>
-    <div className="ds-tabs" role="tablist" aria-label="设置分类" aria-orientation={narrow ? 'horizontal' : 'vertical'}
+    <div className={software ? "ds-tabs ds-has-updates" : "ds-tabs"} role="tablist" aria-label="设置分类" aria-orientation={narrow ? 'horizontal' : 'vertical'}
       onKeyDown={move} ref={tabs}>
       {categories.map(({ key, label, icon: Icon }, i) =>
         <button type="button" role="tab" key={key} id={tabId(i)} aria-controls={panelId(i)}
           aria-selected={active === i} tabIndex={active === i ? 0 : -1}
-          data-autofocus={i === 0 ? '' : undefined} onClick={() => setActive(i)}>
-          <Icon size={17} />{label}
+          data-autofocus={active === i ? '' : undefined} onClick={() => setActive(i)}
+          data-update-badge={key==='updates' && software?.badge || undefined} aria-label={label}>
+          <Icon size={17} />{software ? <><span className="ds-tab-full">{label}</span><span className="ds-tab-short">{shortLabels[i]}</span></> : label}
         </button>)}
     </div>
     <div className="ds-panel" role="tabpanel" id={panelId(0)} aria-labelledby={tabId(0)} hidden={active !== 0}>
@@ -216,5 +230,10 @@ export function DesktopSettings({ prefs, onPreview, options, singleKeeper, trayA
       <Choice title="回看行数" note="仅对新建的终端会话生效。" choices={historySizes} value={draft.scrollback}
         format={n => n.toLocaleString('zh-CN') + ' 行'} onChange={scrollback => edit({ scrollback })} />
     </div>
+    {software&&<div className="ds-panel" role="tabpanel" id={panelId(4)} aria-labelledby={tabId(4)} hidden={active!==4}>
+      <SoftwareUpdate active={active===4} updates={software.controller} current={software.current} connected={software.connected}
+        blocked={changed?'设置尚未保存。请先保存设置或取消更改。':software.blocked}
+        toggle={toggle('autoCheckUpdates','自动检查更新','每天在前台检查一次 GitHub 发行版，确认后才下载和安装。')} />
+    </div>}
   </Modal>
 }

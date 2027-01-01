@@ -1,4 +1,5 @@
 node_modules/
+__pycache__/
 .build/
 dist/
 *.exe
@@ -13,6 +14,7 @@ dist/
 .env.*
 .ssh/
 *.dpapi
+*.svkey
 *.key
 *.pem
 *.ppk

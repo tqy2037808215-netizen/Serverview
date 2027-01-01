@@ -221,6 +221,8 @@ export type LinuxBaseline = {
   network:Devices
   processes?:never
   mounts?:never
+  device?:never
+  mountStatus?:never
 }
 function counters(frame:LinuxFrame):LinuxBaseline {
   return {at:frame.at,cpu:cpuCounters(frame.stat),disks:diskCounters(frame.diskstats),network:networkCounters(frame.net)}
@@ -258,6 +260,8 @@ export function readLinux(current:LinuxFrame,previous?:LinuxBaseline) {
     ...memory(current.meminfo),
     processes:current.processes,
     mounts:current.mounts,
+    mountStatus:current.mountStatus,
+    device:current.device,
     cpu: percent(-1),
     cores,
     ...(coreIds?{coreIds}:{}),

@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 
 export type DesktopOptions = {
+  autoCheckUpdates: boolean
   trayOnMinimize: boolean
   trayOnClose: boolean
   trayActivity: boolean
@@ -16,6 +17,7 @@ export type DesktopOptions = {
 }
 
 export const desktopDefaults: DesktopOptions = {
+  autoCheckUpdates: true,
   trayOnMinimize: false, trayOnClose: false, trayActivity: true,
   multiRefresh: false, localOnStartup: true, initialRange: 5, collectDetails: true,
   fileHints: true, wrapText: false,
@@ -31,6 +33,7 @@ export function normalizeOptions(value: unknown): DesktopOptions {
   const obj = value && typeof value === 'object' ? value as Partial<DesktopOptions> : {}
   const {initialRange, terminalFont, scrollback} = obj
   return {
+    autoCheckUpdates: obj.autoCheckUpdates !== false,
     trayOnMinimize: obj.trayOnMinimize === true,
     trayOnClose: obj.trayOnClose === true,
     trayActivity: obj.trayActivity !== false,
@@ -69,7 +72,8 @@ export function mergeOptions(base: DesktopOptions, draft: DesktopOptions, latest
 export function persistOptions(value: DesktopOptions): boolean {
   const safe = normalizeOptions(value)
   try {
-    localStorage.setItem(storageKey, JSON.stringify(safe))
+    // Older installs had no update preference. Only the opt-out needs a stored field.
+    localStorage.setItem(storageKey, JSON.stringify({...safe,autoCheckUpdates:safe.autoCheckUpdates?undefined:false}))
     // Preserve the user's previous zoom preference in older windows, too.
     try {
       if (safe.terminalFont !== desktopDefaults.terminalFont || localStorage.getItem(legacyFont) !== null)

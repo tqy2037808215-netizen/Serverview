@@ -7,8 +7,10 @@ import { ChartReading, Trend } from '../monitor/Trend'
 import { revealMonitorTarget } from '../monitor/position'
 import { capacityGiB, totalGiB, formatValue, measured, metrics, rateNumber, rateScale, reading, seriesColor, type Metric, type VideoMetric } from '../monitor/series'
 import { DisclosureTriangle, IconButton } from '../ui'
-import { gib, good, type Frame } from './feed'
-import type { LiveGpu, Maybe, Mount } from './types'
+import { gib, good, interfaceLabel, type Frame } from './feed'
+import type { LiveGpu, Maybe } from './types'
+import { diskSnapshot } from './diskCapacity'
+import { DiskSpace, VolumeDetails } from './DiskSpace'
 
 
 const resources = {
@@ -22,7 +24,6 @@ const standard:Preference={primary:'gpu',expanded:[],metric:'both'}
 const videoFields:VideoMetric[]=['util','used','temp','power']
 const number=(v?:Maybe)=>good(v)?measured(v):'—'
 const rate=(v?:Maybe)=>!good(v)?'—':formatValue('rx',v/1e6,rateScale(v/1e6))
-const time=(ms:number)=>new Date(ms).toTimeString().slice(0,8)
 
 function restore(key:string):Preference {
   try {
@@ -197,16 +198,6 @@ function Cores({values,coreIds,position}:{values:Maybe[];coreIds?:number[];posit
   </div>
 }
 
-function Volumes({items}:{items:Mount[]}) {
-  return <div className="lv-volumes">
-    <h3>挂载点容量{items.length>0&&<time>{time(items[0].at)}</time>}</h3>
-    {items.length?items.map(m=><div className="lv-volume" key={m.name}>
-      <div><b title={m.name}>{m.name}</b><span>{capacityGiB(m.usedMiB,m.totalMiB)} / {totalGiB(m.totalMiB,m.usedMiB)} GiB</span></div>
-      <div className="lv-disk-bar"><i style={{width:(good(m.totalMiB)&&good(m.usedMiB)&&m.totalMiB?Math.min(100,m.usedMiB*100/m.totalMiB):0)+'%'}}/></div>
-      <span>可用 {capacityGiB(m.availableMiB,m.totalMiB)} GiB</span>
-    </div>):<p>本次未取得挂载点容量</p>}
-  </div>
-}
 const Summary=memo(function Summary({pair,frames,card=0}:{pair:Metric[];frames:Frame[];card?:number}){
   const series=pair.map(m=>{
     const values=frames.map(f=>reading(f,m,card)).filter(good)
@@ -244,10 +235,11 @@ function CardHead({id,layout,main,detailId,title,subtitle,controls}:{
   </header>
 }
 
-function SystemCard({id,frame,frames,main,layout}:{id:SystemKey}&Shared) {
+function SystemCard({id,frame,frames,main,layout,mountsEnabled}:{id:SystemKey;mountsEnabled:boolean}&Shared) {
   const uid=useId()
   const raw=frame.raw
   const isCPU=id==='cpu',isMem=id==='mem',disk=id==='disk'
+  const space=useMemo(()=>disk?diskSnapshot(raw,mountsEnabled):null,[disk,raw,mountsEnabled])
   const denied=raw?.denied?.includes(id)
   const note=denied?'无读取权限':undefined
   const [first,second]=channels[id]
@@ -292,19 +284,20 @@ function SystemCard({id,frame,frames,main,layout}:{id:SystemKey}&Shared) {
           <span><i style={{background:seriesColor(first)}}/>{disk?'读':<ArrowDown size={14} aria-label="接收"/>}<strong>{value(firstSpeed)}</strong><small>{speed?.unit}</small></span>
           <span><i style={{background:seriesColor(second)}}/>{disk?'写':<ArrowUp size={14} aria-label="发送"/>}<strong>{value(secondSpeed)}</strong><small>{speed?.unit}</small></span>
         </div>}
+        {space&&<DiskSpace data={space}/>}
       </button>
       <Trend label={resources[id][0]+'趋势'} mode={main?'main':'mini'} first={first} second={second} limit={maximum} speed={speed} axes unavailable={note}/>
     </div>
     </div>
     {opened&&<section id={uid} className={'mon-detail mon-detail-'+id}>
-      {denied?<><p>当前账号无权读取{resources[id][0]}计数器。</p>{disk&&raw?.mounts&&<Volumes items={raw.mounts}/>}</>:isCPU?(raw?.cores?.length?<Cores values={raw.cores} coreIds={raw.coreIds} position={layout.corePosition}/>:<p>此时刻没有核心读数</p>):isMem?
+      {space&&<VolumeDetails data={space}/>}
+      {denied?<p>当前账号无权读取{resources[id][0]}计数器。</p>:isCPU?(raw?.cores?.length?<Cores values={raw.cores} coreIds={raw.coreIds} position={layout.corePosition}/>:<p>此时刻没有核心读数</p>):isMem?
         <><h3>物理内存 <span>{number(validPercent)}%</span></h3>
         <Capacity used={raw?.memUsedMiB} total={raw?.memTotalMiB} color={seriesColor('mem')}/>
         {good(raw?.memUsedMiB)&&<p className="board-mem-basis">已用 {number(raw.memUsedMiB)} MiB，按总量减去系统可用量计算。</p>}
         <Summary frames={frames} pair={channels.mem}/></>:disk?
-        <><h3>磁盘读写</h3>{raw?.disks?.length?raw.disks.map(d=><div className="lv-detail" key={d.name}><b>{d.name}</b><span>读 {rate(d.readBps)}</span><span>写 {rate(d.writeBps)}</span></div>):<p>未取得磁盘计数器</p>}
-        {raw?.mounts&&<Volumes items={raw.mounts}/>}</>:
-        <><h3>网卡收发</h3>{raw?.interfaces?.length?raw.interfaces.map(d=><div className="lv-detail" key={d.name}><b>{d.name}</b><span>收 {rate(d.rxBps)}</span><span>发 {rate(d.txBps)}</span></div>):<p>未取得网卡计数器</p>}</>}
+        <><h3>磁盘读写</h3>{raw?.disks?.length?raw.disks.map(d=><div className="lv-detail" key={d.name}><b>{d.name}</b><span>读 {rate(d.readBps)}</span><span>写 {rate(d.writeBps)}</span></div>):<p>未取得磁盘计数器</p>}</>:
+        <><h3>网卡收发</h3>{raw?.interfaces?.length?raw.interfaces.map((d,i)=><div className="lv-detail" key={d.name}><b>{interfaceLabel(d.name,i)}</b><span>收 {rate(d.rxBps)}</span><span>发 {rate(d.txBps)}</span></div>):<p>未取得网卡计数器</p>}</>}
     </section>}
   </section>
 }
@@ -380,9 +373,9 @@ function DeviceCard({model,frame,frames,main,layout,info}:GPUProps){
 
 type Props={
   layout:Layout;primary:Resource;frame:Frame;frames:Frame[];models:LiveGpu[];shown:boolean
-  info?:()=>void;multiple:ReactNode;processes?:ReactNode
+  info?:()=>void;multiple:ReactNode;processes?:ReactNode;mountsEnabled:boolean
 }
-export function MonitorBoard({layout,primary,frame,frames,models,info,multiple,processes,shown}:Props){
+export function MonitorBoard({layout,primary,frame,frames,models,info,multiple,processes,shown,mountsEnabled}:Props){
   function panel(id:Resource,main:boolean){
     if(id==='gpu'&&models.length!==1)
       return <div className={'board-multi'+(main?' board-feature':'')} data-resource="gpu" key="gpu">{multiple}</div>
@@ -390,7 +383,7 @@ export function MonitorBoard({layout,primary,frame,frames,models,info,multiple,p
     return <ChartReading key={id==='gpu'?'gpu'+models[0].index:id} samples={frames}>
       {sample=>id==='gpu'
         ? <DeviceCard {...props} frame={sample} model={models[0]} info={info}/>
-        : <SystemCard {...props} frame={sample} id={id}/>}
+        : <SystemCard {...props} frame={sample} id={id} mountsEnabled={mountsEnabled}/>}
     </ChartReading>
   }
   // Process snapshots keep arriving during a lock. Reuse the graph elements
@@ -398,7 +391,7 @@ export function MonitorBoard({layout,primary,frame,frames,models,info,multiple,p
   const panels=useMemo(()=>shown?{
     main:panel(primary,true),
     others:ids.filter(id=>id!==primary&&(id!=='gpu'||models.length>0)).map(id=>panel(id,false)),
-  }:null,[shown,primary,models,layout,frames,info,multiple])
+  }:null,[shown,primary,models,layout,frames,info,multiple,mountsEnabled])
   return <div className={'board-grid'+(!models.length?' no-graphics':'')} data-focused={primary}>
     <div className="board-primary">
       {shown&&!models.length&&<div className="board-note board-no-gpu" role="status">

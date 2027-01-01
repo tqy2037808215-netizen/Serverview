@@ -53,6 +53,7 @@ namespace Serverview {
         }
 
         void StopSource() {
+            StopUpdates();
             visibilityChanged=null;
             localOperations=null;
             DetachTray();
@@ -141,6 +142,14 @@ namespace Serverview {
             }
             catalogIdle.Start();
         }
+        // Fixed local inventory only. No request parameter is used as a
+        // namespace, host, query or command. The channel checks page life.
+        async void ShowLocalHardware(int id,Action<string> emit,Action<int,string> reject) {
+            try {
+                var inventory=await LocalHardware.GetAsync();
+                emit(rpc.Serialize(new {type="reply",req=id,value=inventory}));
+            } catch { reject(id,"暂时无法取得本机补充规格。"); }
+        }
         void AttachSource(CoreWebView2 core, WebView2 browser) {
             int session=++generation;
             var sessionCancel=new CancellationTokenSource();
@@ -182,9 +191,11 @@ namespace Serverview {
                             }
                             emit(rpc.Serialize(new {type="window.visibility",background,visibility=visibilityEpoch}));
                         };
-                        emit(rpc.Serialize(new {type="capabilities",book=true,catalogCheck=true,tray,
+                        emit(rpc.Serialize(new {type="capabilities",hardware=true,book=true,catalogCheck=true,tray,
                             background=!Visible || trayHidden || WindowState==FormWindowState.Minimized,visibility=visibilityEpoch,
+                            updates=true,
                             version=typeof(Workbench).Assembly.GetName().Version.ToString(3)}));
+                        AttachUpdates(emit);
                         localEpoch=0;
                         localSampling=!msg.ContainsKey("local") || Flag(msg,"local");
                         RunLocal(session,emit,token);
@@ -193,10 +204,23 @@ namespace Serverview {
                     if(!attached || !msg.ContainsKey("req") || !(msg["req"] is int))return;
                     id=(int)msg["req"];
                     if(id<=0)return;
+                    if(op.StartsWith("update.",StringComparison.Ordinal)) {
+                        UpdateCommand(op,id,msg,emit,reject);
+                        return;
+                    }
+                    if(updateTransition && op!="tray.state" && op!="local") {
+                        reject(id,"正在准备更新，请稍后重试。");
+                        return;
+                    }
                     if(op=="tray.state" || op=="tray.hide") {
                         bool accepted=op=="tray.state" ? ApplyTrayState(msg) : HideToTray();
                         if(!accepted)reject(id,"系统托盘暂不可用。");
                         else emit(rpc.Serialize(new {type="reply",req=id,value=true}));
+                        return;
+                    }
+                    if(op=="device.local"){
+                        if(msg.Count!=2)reject(id,"设备信息请求无效。");
+                        else ShowLocalHardware(id,emit,reject);
                         return;
                     }
                     if(op=="app.info"){
@@ -408,6 +432,7 @@ namespace Serverview {
                                         ArmCatalogIdle();
                                     }
                                     emit(value);
+                                    if(trialStartup) { trialIPC=true; CheckUpdateTrial(); }
                                 }finally{value=null;inflight.Release();}
                             }));
                         }

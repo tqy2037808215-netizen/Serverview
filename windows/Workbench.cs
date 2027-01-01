@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("Serverview")]
 [assembly: AssemblyProduct("Serverview · GPU 训练工作台")]
 [assembly: AssemblyDescription("GPU 训练工作台")]
-[assembly: AssemblyVersion("0.5.1.0")]
+[assembly: AssemblyVersion("0.6.1.0")]
 
 namespace Serverview {
     internal sealed partial class Workbench : Form {
@@ -35,6 +35,7 @@ namespace Serverview {
                 }
                 return Environment.ExitCode;
             } catch (Exception) {
+                if (UpdateInstaller.IsStarting) return 2;
                 MessageBox.Show("应用无法启动。请检查 WebView2 运行时和应用数据目录权限后重试。", "Serverview", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return 1;
             }
@@ -61,6 +62,7 @@ namespace Serverview {
                     Height = Math.Min(Height,screen.Height);
                     Location = new Point(screen.X + (screen.Width-Width)/2, screen.Y + (screen.Height-Height)/2);
                 }
+                StartUpdateTrial();
                 await Initialize();
             };
             FormClosing += CheckExit;
@@ -152,6 +154,7 @@ namespace Serverview {
                         return;
                     }
                     loaded = true;
+                    CheckUpdateTrial();
                     browser.Focus();
                 };
                 core.Navigate(Home);
@@ -163,6 +166,7 @@ namespace Serverview {
         }
 
         void Recover(WebView2 browser, string reason) {
+            if (trialStartup && view==browser) { FailUpdateTrial(); return; }
             if (closing || IsDisposed || view != browser) return;
             BeginInvoke(new Action(delegate {
                 if (closing || view != browser) return;

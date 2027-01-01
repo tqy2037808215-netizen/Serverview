@@ -49,6 +49,12 @@ export function freshFor(feed:Feed,now=sampleClock()) {
   return Math.max(14000,feed.period*2.4)-Math.max(age,now.wall-at)
 }
 export const good = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
+// Kernel interface names can contain the actual hardware address (enx…).
+// Keep raw names for matching counters only, never as the fallback label.
+export function interfaceLabel(value:unknown,index:number){
+  return typeof value==='string'&&value.trim()&&
+    !/(?:[a-f\d]{2}[:-]?){5}[a-f\d]{2}|(?:[a-f\d]{4}\.){2}[a-f\d]{4}|[\p{Cc}\p{Cf}]/iu.test(value)?value:'网卡 '+(index+1)
+}
 const validTime = (ms:number) => Number.isSafeInteger(ms) && ms>=0 && ms<=8.64e15
 export const gib = (n?: number | null) => good(n) ? n / 1024 : null
 const mb = (n: number | null) => good(n) ? n / 1000000 : null
@@ -92,9 +98,9 @@ function instantaneous(raw:LiveReading):LiveReading {
 function shareSnapshots(point:LiveReading,last?:LiveReading):LiveReading {
   if(!last)return point
   const mounts=last.mounts
-  const sameMounts=mounts&&point.mounts?.length===mounts.length&&point.mounts.every((value,index)=>{
+  const sameMounts=mounts&&last.mountStatus===point.mountStatus&&point.mounts?.length===mounts.length&&point.mounts.every((value,index)=>{
     const prior=mounts[index]
-    return value.name===prior.name&&value.at===prior.at&&value.usedMiB===prior.usedMiB&&
+    return value.volumeId===prior.volumeId&&value.name===prior.name&&value.at===prior.at&&value.usedMiB===prior.usedMiB&&
       value.totalMiB===prior.totalMiB&&value.availableMiB===prior.availableMiB
   })
   const cores=last.cores
@@ -147,12 +153,17 @@ export function feedReducer(feed: Feed, event: Incoming, now=sampleClock()): Fee
       {point:interrupted||resetClock?instantaneous(reading):reading,previous:undefined}
     const {previous}=decoded
     let point=decoded.point
+    // An unusable optional volume block must not discard the rest of a sample.
+    if(point.mounts!==undefined && (!Array.isArray(point.mounts)||point.mounts.some(m=>!m||typeof m!=='object'))){
+      const mounts=Array.isArray(point.mounts)?point.mounts.filter(m=>m&&typeof m==='object'):[]
+      point={...point,mounts,mountStatus:point.mountStatus==='denied'?'denied':mounts.length?'partial':'unavailable'}
+    }
     // Process and mount caches refresh independently every 30 seconds.
     // A snapshot dated after the corrected system time belongs to the old
     // timeline. Do not render it or offer operations on its stale grants.
     if(resetClock||feed.timeline){
       if(point.processes&&point.processes.at>future)point={...point,processes:undefined}
-      if(point.mounts?.some(m=>m.at>future))point={...point,mounts:undefined}
+      if(point.mounts?.some(m=>m.at>future))point={...point,mounts:undefined,mountStatus:undefined}
     }
     if (!Array.isArray(point.gpus)) return feed
     const count = interrupted && last
@@ -162,7 +173,8 @@ export function feedReducer(feed: Feed, event: Incoming, now=sampleClock()): Fee
     // Keep only the latest process list. Neither the history nor /proc
     // counter baselines need prior user names, PIDs or process names.
     const prior=frames.at(-1)
-    if(prior?.raw?.processes)frames[frames.length-1]={...prior,raw:{...prior.raw,processes:undefined}}
+    // Device information always belongs to the latest reading, even while inspecting history.
+    if(prior?.raw?.processes||prior?.raw?.device)frames[frames.length-1]={...prior,raw:{...prior.raw,processes:undefined,device:undefined}}
     if (count && last) {
       for (let k=count;k>0;k--) {
         frames.push({tick:(point.at - k*(point.at-last.at)/(count+1))/STEP,reason:'missing',gpu:null,sys:null})
@@ -200,8 +212,8 @@ export function windowed(frames: Frame[], count: number): Frame[] {
 /** Switching off the optional collector must also remove data from the
  * retained reading window, its previous counter sample and locked plots. */
 export function clearFrameDetails(frames:Frame[]) {
-  return frames.map(frame => frame.raw?.mounts||frame.raw?.processes
-    ? {...frame,raw:{...frame.raw,mounts:undefined,processes:undefined}}:frame)
+  return frames.map(frame => frame.raw?.mounts||frame.raw?.mountStatus||frame.raw?.processes
+    ? {...frame,raw:{...frame.raw,mounts:undefined,mountStatus:undefined,processes:undefined}}:frame)
 }
 export function clearFeedDetails(feed:Feed):Feed {
   return {...feed,hasProcessPanel:false,frames:clearFrameDetails(feed.frames)}

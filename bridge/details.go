@@ -11,14 +11,11 @@ import (
 
 // Optional metadata for ordinary interactive connections. Neither process
 // arguments nor environment variables leave the host.
-const baseMetadata = `
+var baseMetadata = `
 pids=''
 printf '__SV_METADATA__\n'
 printf '__SV_DISKS__\n'
-if command -v timeout >/dev/null 2>&1; then
-  timeout 4 df -klP 2>/dev/null | awk '($1 ~ /^\/dev\// || $1=="overlay") && ++n<=128 {print}'
-fi
-printf '__SV_CARDS__\n'
+` + mountQuery + `printf '__SV_CARDS__\n'
 if command -v nvidia-smi >/dev/null 2>&1; then
   if nvidia-smi --query-gpu=index,uuid --format=csv,noheader,nounits; then
     printf '__SV_COMPUTE__\n'
@@ -91,14 +88,14 @@ fi
 printf '__SV_DONE__\n'`
 
 type metadata struct {
-	time      time.Time
-	processes obj
-	mounts    []obj
-	targets   map[string]*processTarget
+	time        time.Time
+	processes   obj
+	mounts      []obj
+	mountStatus string
+	targets     map[string]*processTarget
 }
 
 var gpuUUID = regexp.MustCompile(`^GPU-[a-fA-F0-9-]{16,64}$`)
-var dfFields = regexp.MustCompile(`^(?:/dev/\S+|overlay)\s+(\d+)\s+(\d+)\s+(\d+)\s+\d+%\s+(/.*)$`)
 var ownerFields = regexp.MustCompile(`^\s*([1-9][0-9]{0,8})\s+(\S+)(?:\s+(.*))?$`)
 var driverName = regexp.MustCompile(`^[a-zA-Z0-9_+][a-zA-Z0-9_+.-]{0,159}$`)
 
@@ -117,49 +114,21 @@ func processField(value string, maxLen int) string {
 	return value
 }
 
-func parseMount(line string, at int64) obj {
-	m := dfFields.FindStringSubmatch(line)
-	if m == nil || len(m[4]) > 1024 || strings.ContainsAny(m[4], "\r\n\x00") {
-		return nil
-	}
-	n := [3]int64{}
-	for i := range n {
-		num, err := strconv.ParseInt(m[i+1], 10, 64)
-		if err != nil || num < 0 {
-			return nil
-		}
-		n[i] = num
-	}
-	if n[0] == 0 || n[1] > n[0] || n[2] > n[0]-n[1] {
-		return nil
-	}
-	// A paused host may keep the last metadata for a long time. Do not
-	// retain the whole SSH response through one short substring.
-	return obj{"name": strings.Clone(m[4]), "totalMiB": float64(n[0]) / 1024, "usedMiB": float64(n[1]) / 1024, "availableMiB": float64(n[2]) / 1024, "at": at}
-}
 func parseMetadata(text string, at int64) metadata {
 	process := obj{"at": at, "status": "unavailable", "rows": []obj{}}
-	info := metadata{time: time.Now(), processes: process, mounts: []obj{}}
-	_, body, has := strings.Cut(text, "__SV_METADATA__\n__SV_DISKS__\n")
+	info := metadata{time: time.Now(), processes: process, mounts: []obj{}, mountStatus: "unavailable"}
+	_, body, has := strings.Cut(text, "__SV_METADATA__\n__SV_DISKS__")
 	if !has {
 		return info
 	}
-	disks, body, has := strings.Cut(body, "__SV_CARDS__\n")
+	// Match a whole marker line, never a suffix in a valid mount path.
+	disks, body, has := strings.Cut(body, "\n__SV_CARDS__\n")
+	info.mounts, info.mountStatus = parseMounts(disks, at)
 	if !has {
+		if len(info.mounts) != 0 {
+			info.mountStatus = "partial"
+		}
 		return info
-	}
-	names := map[string]bool{}
-	for s := range strings.SplitSeq(disks, "\n") {
-		if len(info.mounts) >= 128 {
-			break
-		}
-		if m := parseMount(s, at); m != nil {
-			path := m["name"].(string)
-			if !names[path] {
-				info.mounts = append(info.mounts, m)
-				names[path] = true
-			}
-		}
 	}
 	cards, body, has := strings.Cut(body, "__SV_COMPUTE__\n")
 	if !has {

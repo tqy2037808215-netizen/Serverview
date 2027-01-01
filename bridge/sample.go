@@ -31,7 +31,7 @@ sv_counters /proc/net/dev
 printf '\n__SV_END__\n'`
 
 // Timestamp the base counters when their final marker arrives. The optional
-// df, driver and owner queries may finish several seconds after /proc/net/dev.
+// capacity, driver and owner queries may finish several seconds after /proc/net/dev.
 // Both ends of a rate interval must be measured at the same point in the query.
 type limited struct {
 	buf                    bytes.Buffer
@@ -186,11 +186,15 @@ func (p *peer) collectStats(ctx context.Context) (obj, error) {
 	p.detailsMu.Lock()
 	generation := p.detailsGeneration
 	enabled := p.details.Load()
-	collect := enabled && time.Since(p.latest.time) >= 30*time.Second
+	now := time.Now()
+	collect := enabled && (now.Sub(p.latest.time) >= 30*time.Second || now.UnixMilli() < p.latest.time.UnixMilli())
 	p.detailsMu.Unlock()
 	command := query
 	if collect {
 		command += "\n" + extendedQuery
+	}
+	if p.device == nil {
+		command += "\n" + deviceQuery
 	}
 	started := time.Now()
 	if ctx.Err() != nil || p.closing.Load() || s.Run(command) != nil || ctx.Err() != nil {
@@ -201,8 +205,17 @@ func (p *peer) collectStats(ctx context.Context) (obj, error) {
 		data.baseAt = time.Now().UnixMilli()
 	}
 	frame, err := parseRaw(raw, data.baseAt)
-	if err != nil || !enabled {
+	if err != nil {
 		return frame, err
+	}
+	if p.device == nil {
+		p.device = parseDevice(raw)
+	}
+	if len(p.device) != 0 {
+		frame["device"] = p.device
+	}
+	if !enabled {
+		return frame, nil
 	}
 	p.detailsMu.Lock()
 	defer p.detailsMu.Unlock()
@@ -220,6 +233,7 @@ func (p *peer) collectStats(ctx context.Context) (obj, error) {
 			p.latest.time = started
 		}
 		frame["mounts"] = p.latest.mounts
+		frame["mountStatus"] = p.latest.mountStatus
 		frame["processes"] = p.latest.processes
 	}
 	return frame, err

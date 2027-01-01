@@ -134,16 +134,21 @@ namespace Serverview {
                 }
                 // Avoid probing arbitrary DLLs in the launch/working directory.
                 if (!SetDefaultDllDirectories(0x800 | 0x400)) throw new InvalidOperationException();
+                if (UpdateInstaller.IsWorker) return UpdateInstaller.RunWorker();
                 return SingleInstance.Run(SingleInstance.Name, Launch);
             } catch (SingleInstance.UnavailableException) {
+                if (UpdateInstaller.IsStarting) return 2;
                 MessageBox.Show("Serverview 已在运行或正在启动，暂时无法切换到已有窗口。请稍后重试，或从任务栏、系统托盘打开。", "Serverview", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return 1;
             } catch (Exception) {
+                if (UpdateInstaller.IsStarting) return 2;
                 MessageBox.Show("无法准备运行组件。请确认程序文件完整，当前 Windows 用户的应用数据目录可写，并安装了 .NET Framework 4.8 和 WebView2。", "Serverview", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return 1;
             }
         }
         static int Launch() {
+            if (!UpdateInstaller.CanStart()) return UpdateInstaller.IsStarting ? 2 : 0;
+            string runningDigest=UpdateFiles.RunningDigest();
             // Do not inherit a debugger wait, pipe or IDE browser flags.
             // This changes only our process and leaves machine policy intact.
             foreach (string variable in new[]{"WEBVIEW2_WAIT_FOR_SCRIPT_DEBUGGER", "WEBVIEW2_PIPE_FOR_SCRIPT_DEBUGGER", "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"})
@@ -162,6 +167,8 @@ namespace Serverview {
                 setup.SetConfigurationBytes(System.Text.Encoding.UTF8.GetBytes("<configuration/>"));
                 var ui = AppDomain.CreateDomain("Serverview", null, setup);
                 ui.SetData("component-root", files.Folder);
+                ui.SetData("running-digest",runningDigest);
+                if (UpdateInstaller.IsStarting) ui.SetData("update-startup",UpdateInstaller.Restoring ? "restored" : "new");
                 return ui.ExecuteAssembly(typeof(Portable).Assembly.Location, new string[0]);
             }
         }

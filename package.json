@@ -1,6 +1,6 @@
 {
   "name": "serverview-workbench",
-  "version": "0.5.1",
+  "version": "0.6.1",
   "description": "面向 GPU 训练的 Windows 监控、文件与 SSH 终端工作台",
   "license": "MIT",
   "private": true,

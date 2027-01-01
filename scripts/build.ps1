@@ -82,8 +82,11 @@ $arguments = @(
 )
 $arguments += New-ServerviewResources -Workspace $workspace -Folder $folder -GoSdk $goSdk -Modules $modules
 $arguments += @(
-    "$source\LocalSampler.cs", "$source\LocalProcesses.cs", "$source\DesktopBridge.cs", "$source\CatalogChanges.cs",
-    "$source\Tray.cs", "$source\Workbench.cs", "$source\SingleInstance.cs"
+    "$source\LocalSampler.cs", "$source\LocalProcesses.cs", '/reference:System.Management.dll',"$source\LocalHardware.cs","$source\DesktopBridge.cs", "$source\CatalogChanges.cs",
+    "$source\Tray.cs", "$source\Workbench.cs", "$source\SingleInstance.cs",
+    '/reference:System.Net.Http.dll', '/reference:System.Runtime.Serialization.dll', '/reference:System.Security.dll',
+    "$source\UpdateTransport.cs", "$source\UpdateFiles.cs", "$source\UpdateKey.cs",
+    "$source\UpdateAccess.cs", "$source\UpdateInstaller.cs", "$source\Updates.cs"
 )
 & $compiler @arguments
 if ($LASTEXITCODE) { throw 'Windows 客户端编译失败。' }

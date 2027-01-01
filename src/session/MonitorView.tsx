@@ -195,7 +195,7 @@ export function MonitorView({
               setDetailError('')
               void change(event.target.checked).catch(err=>setDetailError(err.message))
             }}/>
-            <span>GPU 进程与挂载点<small>刷新时每 30 秒采集一次，从下一轮采样生效。</small></span>
+            <span>GPU 进程与挂载点<small>每 30 秒更新进程和磁盘容量，从下一轮刷新生效。同一卷的容量只计一次。</small></span>
           </label>}
           {detailError && <p className="sv-issue" role="alert">{detailError}</p>}
           {!local && ended && <p>当前采样已经结束，保留最后取得的数据。</p>}

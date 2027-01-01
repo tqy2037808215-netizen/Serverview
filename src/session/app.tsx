@@ -1,11 +1,14 @@
-import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Activity, ChevronDown, CircleAlert, Folder, Moon, PanelLeft,
-  PanelBottomClose, Plus, RotateCw, Search, Settings2, SquareTerminal, Sun, UserRound, X,
+  PanelBottomClose, PcCase, Plus, RotateCw, Search, Settings2, SquareTerminal, Sun, UserRound, X,
 } from 'lucide-react'
 import { usePreferences } from '../shell/Preferences'
+import { DeviceInfo, type LocalInventory } from './DeviceInfo'
 import { DesktopSettings } from './DesktopSettings'
+import { useSoftwareUpdates } from './updates'
+import { UpdateNotice } from './SoftwareUpdate'
 import { DesktopOptionsContext, loadOptions, mergeOptions, normalizeOptions, persistOptions, type DesktopOptions } from './options'
 import { useTray } from './useTray'
 import { useProcessActions } from './useProcessActions'
@@ -44,7 +47,7 @@ const menu=[
 ] as const
 type Page=typeof menu[number]['key']
 type PageRequest={hostId:string;insertion?:{path:string;generation:number}}
-type Dialog='status'|'settings'|'connect'|'list'|'disconnect'|'profile'|'rename'|null
+type Dialog='status'|'device'|'settings'|'updates'|'connect'|'list'|'disconnect'|'profile'|'rename'|null
 const LOCAL='local'
 const localPeer:Linked={id:LOCAL,name:'本机',home:'',address:'',port:0,user:'',connected:true}
 const RECENT_DISCONNECTED=12
@@ -68,6 +71,8 @@ function Desktop(){
   const [peers,setHosts]=useState<Linked[]>([])
   const [ready,setReady]=useState(false)
   const [version,setVersion]=useState('')
+  const [hasInventory,setHasInventory]=useState(false)
+  const readInventory=useCallback(()=>api.call<LocalInventory>('device.local'),[api])
   const [root,setRoot]=useState<string|null>(null)
   const [currentId,select]=useState(LOCAL)
   const currentMenu=useRef<HostMenuTrigger>(null)
@@ -112,7 +117,10 @@ function Desktop(){
   const [refresh,setRefresh]=useState<RefreshState>(()=>({primary:'',owner:'',uncertain:false,
     multi:options.multiRefresh,running:[],membershipVersion:0}))
   const {feeds,getFeed,setFeeds,view,visibility,update}=useFeedHistory(
-    !!refresh.multi,page==='overview'?currentId:'',modal==='status'?detailHost:'')
+    !!refresh.multi,page==='overview'?currentId:'',modal==='status'||modal==='device'?detailHost:'')
+  const {updates,supported,badge,enable:enableUpdates}=useSoftwareUpdates(api,options.autoCheckUpdates,view.background)
+  const [settingsDirty,markSettingsDirty]=useState(false)
+  const pendingWork=useSyncExternalStore(api.watchWork,api.hasPendingWork)
   const unsavedOptions=useRef(false)
   const localAtStartup=useRef(options.localOnStartup)
   const [enabled,local]=useState(localAtStartup.current)
@@ -369,6 +377,10 @@ function Desktop(){
   function hostAction(id:string,command:HostAction){
     const target=sources.find(h=>h.id===id)
     if(!target||modal||document.querySelector('dialog[open]'))return
+    if(command==='device'){
+      showDevice(id)
+      return
+    }
     if(command==='status'){
       if(feeds[id])openDetails(id)
       return
@@ -431,11 +443,14 @@ function Desktop(){
         visibility(event.background===true)
         setReady(true)
         setVersion(event.version||'')
+        setHasInventory(event.hardware===true)
+        if(event.updates===true)enableUpdates()
         tray.setAvailable(event.tray===true)
         canLoadBook.current=!!event.book
         canCheckCatalog.current=!!event.catalogCheck
         reloadProfiles()
         break
+      case 'update':updates.accept(event.state);break
       case 'window.visibility':
         visibility(event.background)
         if(!event.background)restoredWindow.current?.()
@@ -580,6 +595,10 @@ function Desktop(){
     if(!h.connected||h.id===LOCAL||lost.current.has(h.id)||api.unavailable||api.windowHidden||document.hidden)return
     disconnect(h);dialog('disconnect')
   }
+  function showDevice(id:string){
+    describe(id)
+    dialog('device')
+  }
   function openDetails(id:string){
     describe(id)
     dialog('status')
@@ -699,9 +718,11 @@ function Desktop(){
   const manageHosts=useCallback(()=>dialog('list'),[])
   const retryFiles=useCallback(()=>openFiles(currentId),[openFiles,currentId])
   const sources=useMemo(()=>[...hosts,localPeer],[hosts])
+  const described=modal==='device'?sources.find(h=>h.id===detailHost):undefined
   const ownerIndex=hosts.findIndex(h=>h.id===refresh.owner&&h.connected&&!refresh.uncertain)
   const ownerName=ownerIndex<0?undefined:hostLabel(hosts[ownerIndex])
-  const keeperId=modal==='settings'&&refresh.multi?remote.singleKeeper(currentId):''
+  const settingsOpen=modal==='settings'||modal==='updates'
+  const keeperId=settingsOpen&&refresh.multi?remote.singleKeeper(currentId):''
   const keeper=keeperId?hosts.find(h=>h.id===keeperId&&h.connected):undefined
   const processSource=useCallback((id:string)=>{
     if(id!==LOCAL){
@@ -719,9 +740,19 @@ function Desktop(){
   const details=()=>{if(feeds[currentId]&&page==='overview')openDetails(currentId);else dialog('list')}
   const localBadge=localState.phase==='running'?'online':
     ['ended','stale','waitingTimeout','unconfirmed'].includes(localState.phase)?'interrupted':'idle'
+  const updateBlocked = dirty ? '请先保存或放弃文件草稿。'
+    : jobs ? '请等待文件传输完成，或在文件页取消传输。'
+    : activeSessions ? '请先在终端页关闭所有正在运行的会话和分屏。'
+    : sessions ? '请先在终端页关闭已结束的会话，保留的回看会随重启清除。'
+    : settingsDirty ? '请先保存设置或取消更改。'
+    : unsavedOptions.current ? '设置未能写入本机，请重新保存设置或手动更新。'
+    : pendingWork || renamingBusy || savingConnections || restoring || loadingFiles.size || changingDetails.size ||
+      refresh.pending || refresh.switching || refresh.changing?.length || modal&&!settingsOpen
+      ? '仍有操作未完成，请稍后重试。' : ''
+  const settingsTitle=badge==='restored'?'设置 · 更新失败，已恢复原版本':badge?'设置 · 有可用更新':'设置'
   return <DesktopOptionsContext.Provider value={preferences}><div className={'sv-workspace desk'+(collapsed?' is-collapsed':'')}
       data-dirty={dirty||renamingBusy||savingConnections>0} data-connected={activeSessions>0||hosts.some(h=>h.connected)}
-      data-terminal-history={sessions>0} data-transferring={jobs>0}>
+      data-terminal-history={sessions>0} data-transferring={jobs>0} data-update-busy={!!updateBlocked}>
     <aside className="sv-side">
       <div className="sv-brand"><img src={mark} alt="" width={33} height={33}/><span>Serverview</span></div>
       <nav className="sv-pages" aria-label="工作区">
@@ -745,7 +776,7 @@ function Desktop(){
           login={connect} edit={editProfile}/>
       </div>
       <div className="sv-side-bottom">
-        <button className="sv-nav" aria-label="设置" title="设置" onClick={()=>dialog('settings')}><Settings2 size={18}/><span>设置</span></button>
+        <button className="sv-nav" aria-label="设置" title={settingsTitle} data-update-badge={badge||undefined} onClick={()=>dialog('settings')}><Settings2 size={18}/><span>设置</span></button>
       </div>
     </aside>
     <header className="sv-top">
@@ -762,11 +793,13 @@ function Desktop(){
         {host?host.connected?'已连接':'已断开':'Windows'}
       </button>
       <div className="sv-top-tools">
+        <button type="button" className="btn desk-specs-open" aria-label="设备信息" title="设备信息 · 查看当前主机的硬件规格与可用容量"
+          onClick={()=>showDevice(currentId)}><PcCase size={16}/><span>设备信息</span></button>
         <button className="btn primary desk-add" aria-label="连接主机" disabled={!!fatal} onClick={()=>connect()} title={fatal?'请先恢复连接组件':'连接主机'}><Plus size={15}/><span>连接主机</span></button>
         <div className="sv-separator"/>
         <IconButton label={look.dark?'切换至浅色':'切换至深色'} onClick={()=>look.save({...look.prefs,theme:look.dark?'light':'dark'})}>{look.dark?<Sun size={18}/>:<Moon size={18}/>}</IconButton>
         {tray.available&&<IconButton className="desk-hide-tray" label="收起到托盘" onClick={tray.hide}><PanelBottomClose size={17}/></IconButton>}
-        <IconButton className="sv-mobile-settings" label="设置" onClick={()=>dialog('settings')}><Settings2 size={18}/></IconButton>
+        <IconButton className="sv-mobile-settings" label="设置" title={settingsTitle} data-update-badge={badge||undefined} onClick={()=>dialog('settings')}><Settings2 size={18}/></IconButton>
       </div>
     </header>
     <main className="sv-main">
@@ -815,8 +848,16 @@ function Desktop(){
             onSessionCount={setSessions} onActiveSessionCount={setActiveSessions} onVisibleCount={setVisibleSessions}/>}
         </div>
     </main>
-    {modal==='settings'&&<DesktopSettings prefs={look.prefs} onPreview={look.preview} onClose={close}
+    {settingsOpen&&<DesktopSettings prefs={look.prefs} onPreview={look.preview} onClose={close} onDraft={markSettingsDirty}
+        software={supported?{controller:updates,current:version,badge,start:modal==='updates',blocked:updateBlocked,connected:hosts.some(h=>h.connected)}:undefined}
         options={options} singleKeeper={keeper?hostLabel(keeper):undefined} trayAvailable={tray.available} extra={<About api={api} version={version}/>} onSave={saveSettings}/>}
+    {modal==='device'&&<DeviceInfo key={detailHost} name={described?hostLabel(described):'主机已移除'}
+      local={detailHost===LOCAL} connected={!!described?.connected} enabled={described?.details!==false}
+      readInventory={detailHost===LOCAL&&hasInventory?readInventory:undefined}
+      feed={described?feeds[detailHost]:undefined} background={view.background}
+      busy={detailHost!==LOCAL&&refreshBusy(refresh,detailHost)}
+      sampling={detailHost===LOCAL?localState.label:undefined} running={detailHost===LOCAL?localState.phase==='running':isRefreshing(refresh,detailHost)}
+      details={described&&feeds[detailHost]?()=>openDetails(detailHost):undefined} close={()=>dialog(null)}/>}
     {modal==='list'&&<Connections peers={hosts} aliases={availableAliases} numbers={numbers} duplicates={duplicates}
         labels={labels} rename={openRename} resume={resumeList} aliasError={ssh.catalog.error}
         refresh={refresh}
@@ -835,6 +876,8 @@ function Desktop(){
       onConnected={onConnected} onClose={close} known={edited}/>}
     {modal==='disconnect'&&closing&&<DisconnectHost key={closing.id} api={api} target={closing} onClose={close}
       active={()=>!lost.current.has(closing.id)&&hosts.some(h=>h.connected&&h.id===closing.id)}/>}
+    {supported&&<UpdateNotice updates={updates} visible={!modal&&!notice&&!view.background&&page!=='shell'}
+      open={()=>{if(!document.querySelector('dialog[open]'))dialog('updates')}}/>}
     {notice&&<div role="status" className={'sv-toast '+notice.tone}><span>{notice.message}</span>
       <IconButton className="sm" label="关闭提示" onClick={()=>announce(undefined)}><X size={14}/></IconButton>
     </div>}

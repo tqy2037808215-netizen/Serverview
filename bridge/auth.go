@@ -235,6 +235,7 @@ type peer struct {
 	controlMu                               sync.Mutex
 	detailsGeneration                       uint64
 	latest                                  metadata
+	device                                  obj // immutable after first sample, protected by querying
 	ctx                                     context.Context
 	cancel                                  context.CancelFunc
 	conn                                    *ssh.Client

@@ -234,7 +234,7 @@ export function Readings({feed,ended,active:shown,summary,info,identity,withProc
         <ChartRange minutes={duration} zoomed={zoomed} onRange={range}/>
       </div>
     </header>}
-    <MonitorBoard layout={layout} models={models} info={info} primary={primary} shown={shown}
+    <MonitorBoard mountsEnabled={withProcesses} layout={layout} models={models} info={info} primary={primary} shown={shown}
       frame={active} frames={frames} multiple={comparison} processes={table}/>
   </TimeContext.Provider>
 }

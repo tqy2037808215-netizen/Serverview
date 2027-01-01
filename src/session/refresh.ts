@@ -269,7 +269,7 @@ export class RemoteRefresh {
   }
   sanitize(host:string,event:Incoming):Incoming{
     if(event.type!=='sample'||!this.suppressed.has(host))return event
-    return {...event,reading:{...event.reading,processes:undefined,mounts:undefined}}
+    return {...event,reading:{...event.reading,processes:undefined,mounts:undefined,mountStatus:undefined}}
   }
   details(host:string,enabled:boolean){
     if(enabled){this.suppressed.delete(host);return}
